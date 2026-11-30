@@ -101,7 +101,9 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
                   sample: int = 0, seed: int | None = None,
                   invoice_ids_file: str | None = None,
                   per_image_timeout: int = 600,
-                  cross_engine_threshold: float | None = None):
+                  cross_engine_threshold: float | None = None,
+                  use_qr: bool = True,
+                  use_paddle: bool = False):
     print("=" * 70)
     print("BENCHMARK: Invoice OCR Pipeline")
     print("=" * 70)
@@ -119,10 +121,11 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
         print(f"  X-engine:  OFF (B8)")
 
     extractor = HybridExtractor(
-        ocr_function=ocr_fn,
-        use_qr=True,
-        validate_with_ocr=False,
-        cross_engine_threshold=cross_engine_threshold,
+    ocr_function=ocr_fn,
+    use_qr=use_qr,
+    use_paddle=use_paddle,
+    validate_with_ocr=False,
+    cross_engine_threshold=cross_engine_threshold,
     )
 
     # Load data
@@ -245,6 +248,9 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
                 "contrast_score": 0.0,
                 "status": gt["invoice_status"],
                 "error": error_msg,
+                "paddle_attempted": False,
+                "paddle_success": False,
+                "success": False,
             }
         else:
             extracted = result.access_key or ""
@@ -295,6 +301,9 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
                 "blur_score": round(result.blur_score, 4),
                 "contrast_score": round(result.contrast_score, 4),
                 "status": gt["invoice_status"],
+                "paddle_attempted": result.paddle_attempted,
+                "paddle_success": result.paddle_success,
+                "success": result.success,
                 "error": "",
             }
 
@@ -305,7 +314,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
         # ran 6h, hung at #1001, lost everything because the original code
         # only wrote at end of loop).
         if len(results) % 50 == 0:
-            partial_tmp = os.path.join("/tmp", os.path.basename(output_file) + ".partial")
+            partial_tmp = os.path.abspath(os.path.join(project_root, output_file)) + ".partial"
             try:
                 with open(partial_tmp, "w", newline="", encoding="utf-8") as f:
                     w = csv.DictWriter(f, fieldnames=results[0].keys())
@@ -316,30 +325,34 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
 
     total_time = time.time() - start_total
 
-    # Persist CSV — try project path, fall back to /tmp on permission error.
-    # ALWAYS write to /tmp first, regardless of project-path success: this
-    # guarantees the per-image data survives any later sandbox/permission flip.
+    # Persist results exclusively to the requested path.
     saved_paths: list[str] = []
-    if results:
-        tmp_path = os.path.join("/tmp", os.path.basename(output_file))
-        try:
-            with open(tmp_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=results[0].keys())
-                writer.writeheader()
-                writer.writerows(results)
-            saved_paths.append(tmp_path)
-        except Exception as e:
-            print(f"\n[WARN] Falha ao escrever em {tmp_path}: {e}")
 
-        project_path = os.path.join(project_root, output_file)
-        try:
-            with open(project_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=results[0].keys())
-                writer.writeheader()
-                writer.writerows(results)
-            saved_paths.append(project_path)
-        except Exception as e:
-            print(f"\n[WARN] Falha ao escrever em {project_path}: {e} (CSV preservado em /tmp)")
+    if results:
+        output_path = Path(
+            os.path.join(project_root, output_file)
+        ).resolve()
+
+        output_path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        with output_path.open(
+            "w",
+            newline="",
+            encoding="utf-8",
+        ) as f:
+            writer = csv.DictWriter(
+                f,
+                fieldnames=results[0].keys(),
+            )
+            writer.writeheader()
+            writer.writerows(results)
+
+        output_path.chmod(0o600)
+        saved_paths.append(str(output_path))
+    
 
     # Print summary
     total = stats["total"]
@@ -421,6 +434,9 @@ if __name__ == "__main__":
                              "confidence <= T. Pass 0.75 to enable gated "
                              "override (matches all 14 hits, +0.8s/img). "
                              "Pass 1.0 for always-on (matches A baseline).")
+    parser.add_argument("--ocr-only", action="store_true",help="Disable QR decoding to evaluate OCR models independently")
+    parser.add_argument("--paddle", action="store_true", help="Enable local PaddleOCR fallback",
+)
     args = parser.parse_args()
 
     run_benchmark(
@@ -434,4 +450,6 @@ if __name__ == "__main__":
         invoice_ids_file=args.invoice_ids,
         per_image_timeout=args.per_image_timeout,
         cross_engine_threshold=args.cross_engine_threshold,
+        use_qr=not args.ocr_only,
+        use_paddle=args.paddle,
     )

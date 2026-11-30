@@ -63,8 +63,35 @@ def main() -> int:
                 continue
             if secret.search(data):
                 findings.append((name, "credential pattern"))
-            if any(set(m.group()) != {48} for m in fiscal.finditer(data)) or grouped.search(data):
-                findings.append((name, "long numeric literal or grouped fiscal-key pattern"))
+            scan_data = data
+
+            if name == "uv.lock":
+                # Ignore SHA-256 dependency checksum fields.
+                scan_data = re.sub(
+                    rb'(?<![\w-])hash\s*=\s*"sha256:[a-fA-F0-9]{64}"',
+                    b'hash = "[SHA256]"',
+                    scan_data,
+                )
+
+                # Ignore content-addressed PyPI artifact paths.
+                scan_data = re.sub(
+                    rb'(https://files\.pythonhosted\.org/packages/)'
+                    rb'[a-fA-F0-9]{2}/[a-fA-F0-9]{2}/'
+                    rb'[a-fA-F0-9]{60}(?=/)',
+                    rb'\1[ARTIFACT_HASH]',
+                    scan_data,
+                )
+
+            if (
+                any(
+                    set(m.group()) != {48}
+                    for m in fiscal.finditer(scan_data)
+                )
+                or grouped.search(scan_data)
+            ):
+                findings.append(
+                    (name, "long numeric literal or grouped fiscal-key pattern")
+                )
     for name, reason in sorted(set(findings)):
         print(f"BLOCK {name}: {reason}")
     print(f"Checked {len(commits)} reachable commits, {len(seen)} unique text blobs, {len(checked_model_blobs)} model blobs. Findings: {len(set(findings))}.")

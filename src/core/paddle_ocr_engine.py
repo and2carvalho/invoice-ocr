@@ -241,7 +241,9 @@ class PaddleOCREngine:
             # Strategy 6a (B1'): poly-based ROI — locate the digit-densest line
             # in this very predict's rec_polys, crop tight, re-run paddle. Avoids
             # Tesseract PSM 11 keyword search which fails on most failure cases.
-            rec_polys = res.get("rec_polys") or res.get("dt_polys")
+            rec_polys = res.get("rec_polys")
+            if rec_polys is None:
+                rec_polys = res.get("dt_polys")
             if not key and rec_polys is not None and len(rec_polys) == len(rec_texts):
                 key = self._try_roi_from_polys(image_for_predict, rec_texts, rec_polys)
 

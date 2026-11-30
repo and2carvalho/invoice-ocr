@@ -327,6 +327,26 @@ class HybridExtractor:
         requires_review, review_reason = self._check_review_needed(
             method, qr_key, ocr_key, ocr_result, checksum_valid, cnpj_mismatch
         )
+        
+        # Conservative acceptance policy:
+        # OCR results require independent corroboration.
+        if not requires_review and final_key:
+            if (
+                ocr_key
+                and paddle_key_str
+                and ocr_key != paddle_key_str
+            ):
+                requires_review = True
+                review_reason = "Tesseract e PaddleOCR divergiram"
+
+            elif method not in (
+                ExtractionMethod.QR_CODE,
+                ExtractionMethod.BOTH_MATCHED,
+            ):
+                requires_review = True
+                review_reason = (
+                    "Chave sem confirmação por fonte independente"
+                )
 
         # Success if we have a valid key and CNPJ matches (if provided)
         success = final_key is not None and checksum_valid and not cnpj_mismatch

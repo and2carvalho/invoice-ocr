@@ -320,28 +320,38 @@ class ImagePreprocessor:
 
         # Calculate angles of all lines
         angles: list[float] = []
-        for line in lines:
-            x1, y1, x2, y2 = line[0]
-            angle = np.arctan2(y2 - y1, x2 - x1) * 180 / np.pi
+
+        for x1, y1, x2, y2 in np.asarray(lines).reshape(-1, 4):
+            angle = float(
+                np.degrees(np.arctan2(y2 - y1, x2 - x1))
+            )
             angles.append(angle)
 
         # Get median angle (more robust than mean)
-        median_angle = np.median(angles)
+        median_angle = float(np.median(angles))
 
-        # Only rotate if angle is significant (> 0.5 degrees)
+        # Only rotate if angle is significant
         if abs(median_angle) < 0.5:
             return image, False
 
-        # Limit rotation to small angles (document alignment)
+        # Limit rotation to small angles
         if abs(median_angle) > 10:
             return image, False
 
         # Rotate image
         h, w = image.shape[:2]
         center = (w // 2, h // 2)
-        matrix = cv2.getRotationMatrix2D(center, median_angle, 1.0)
+
+        matrix = cv2.getRotationMatrix2D(
+            center, median_angle, 1.0
+        )
+
         rotated = cv2.warpAffine(
-            image, matrix, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE
+            image,
+            matrix,
+            (w, h),
+            flags=cv2.INTER_CUBIC,
+            borderMode=cv2.BORDER_REPLICATE,
         )
 
         return rotated, True
