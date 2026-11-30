@@ -60,7 +60,7 @@ class SmartOCRResult:
     review_reason: str | None = None
 
     # All candidates found (for debugging)
-    candidates: list = field(default_factory=list)
+    candidates: list[str] = field(default_factory=list)
 
 
 class SmartOCRProcessor:
@@ -189,7 +189,7 @@ class SmartOCRProcessor:
         self,
         image: np.ndarray,
         mode: str,
-        quality_metrics: dict
+        quality_metrics: dict[str, float]
     ) -> SmartOCRResult:
         """Try extraction with a specific preprocessing mode."""
         # Preprocess image
@@ -218,11 +218,11 @@ class SmartOCRProcessor:
 
         if valid_candidates:
             # Sort by: has valid UF, has valid model, confidence
-            def score_candidate(c: ExtractedKey) -> tuple:
+            def score_candidate(c: ExtractedKey) -> tuple[bool, bool, float]:
                 v = validate_access_key(c.value)
                 has_uf = v.components and getattr(v.components, 'uf', '') in UF_CODES
                 has_model = v.components and getattr(v.components, 'model', '') in ('55', '65')
-                return (has_uf, has_model, c.confidence)
+                return (bool(has_uf), bool(has_model), c.confidence)
 
             valid_candidates.sort(key=score_candidate, reverse=True)
             best = valid_candidates[0]
@@ -313,7 +313,7 @@ class SmartOCRProcessor:
 
         return base
 
-    def _calculate_quality(self, image: np.ndarray) -> dict:
+    def _calculate_quality(self, image: np.ndarray) -> dict[str, float]:
         """Calculate image quality metrics."""
         if len(image.shape) == 3:
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -341,10 +341,10 @@ class SmartOCRProcessor:
         overall = (blur_score * 0.4 + contrast_score * 0.4 + brightness_score * 0.2)
 
         return {
-            "blur": round(blur_score, 3),
-            "contrast": round(contrast_score, 3),
-            "brightness": round(brightness_score, 3),
-            "overall": round(overall, 3),
+            "blur": round(float(blur_score), 3),
+            "contrast": round(float(contrast_score), 3),
+            "brightness": round(float(brightness_score), 3),
+            "overall": round(float(overall), 3),
         }
 
     def _determine_quality(
@@ -353,7 +353,7 @@ class SmartOCRProcessor:
         confidence: float,
         uf: str | None,
         model: str | None,
-        quality_metrics: dict,
+        quality_metrics: dict[str, float],
     ) -> ExtractionQuality:
         """Determine the quality level of the extraction."""
         if key is None:
@@ -386,7 +386,7 @@ class SmartOCRProcessor:
         quality: ExtractionQuality,
         uf: str | None,
         model: str | None,
-        quality_metrics: dict,
+        quality_metrics: dict[str, float],
     ) -> tuple[bool, str | None]:
         """Determine if manual review is needed."""
         if key is None:

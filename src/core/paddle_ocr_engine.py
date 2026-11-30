@@ -87,15 +87,16 @@ class PaddleOCREngine:
         from paddleocr import PaddleOCR
 
         logger.info("Loading PaddleOCR models (mobile)...")
-        self._ocr = PaddleOCR(
+        model: Predictor = PaddleOCR(
             use_textline_orientation=True,
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
             text_detection_model_name="PP-OCRv5_mobile_det",
             text_recognition_model_name="latin_PP-OCRv5_mobile_rec",
         )
+        self._ocr = model
         logger.info("PaddleOCR loaded (mobile det + rec)")
-        return self._ocr
+        return model
 
     def _ensure_server_loaded(self) -> Predictor:
         """Load server detection model (heavier but more accurate)."""
@@ -111,15 +112,16 @@ class PaddleOCREngine:
         from paddleocr import PaddleOCR
 
         logger.info("Loading PaddleOCR models (server det, for retry)...")
-        self._ocr_server = PaddleOCR(
+        model: Predictor = PaddleOCR(
             use_textline_orientation=True,
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
             text_detection_model_name="PP-OCRv5_server_det",
             text_recognition_model_name="latin_PP-OCRv5_mobile_rec",
         )
+        self._ocr_server = model
         logger.info("PaddleOCR server loaded")
-        return self._ocr_server
+        return model
 
     def cleanup(self) -> None:
         """Release PaddleOCR models from memory."""

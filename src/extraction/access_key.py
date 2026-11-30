@@ -2,8 +2,9 @@
 
 import re
 from dataclasses import dataclass, field
+from typing import TypedDict
 
-from .validator import UF_CODES, validate_access_key
+from .validator import UF_CODES, ValidationResult, validate_access_key
 
 # OCR character substitution map (common OCR errors)
 # Extended based on real invoice OCR analysis
@@ -68,7 +69,7 @@ def fix_ocr_errors(text: str) -> str:
     return ''.join(result)
 
 
-def try_fix_checksum_errors(key: str) -> tuple[str | None, object | None]:
+def try_fix_checksum_errors(key: str) -> tuple[str | None, ValidationResult | None]:
     """
     Try to fix single-digit OCR errors that cause checksum failure.
 
@@ -141,6 +142,11 @@ class ExtractionResult:
     candidates: list[ExtractedKey] = field(default_factory=list)
     partial_key: str | None = None
     invalid_positions: list[int] = field(default_factory=list)
+
+
+class PartialKey(TypedDict, total=False):
+    key: str
+    invalid_positions: list[int]
 
 
 class AccessKeyExtractor:
@@ -484,7 +490,7 @@ class AccessKeyExtractor:
 
         return min(score, 1.0)
 
-    def _find_partial_key(self, text: str) -> dict:
+    def _find_partial_key(self, text: str) -> PartialKey:
         """
         Try to find a partial key when no complete key is found.
 

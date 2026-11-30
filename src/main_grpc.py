@@ -28,7 +28,7 @@ def configure_logging() -> None:
 
     log_level = getattr(logging, settings.log_level.upper(), logging.INFO)
 
-    processors = [
+    processors: list[structlog.typing.Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),
@@ -64,7 +64,7 @@ def start_http_health_server(port: int) -> None:
     server.run()
 
 
-def serve():
+def serve() -> None:
     """Start the gRPC server and HTTP health check."""
     configure_logging()
     logger = structlog.get_logger()
@@ -124,7 +124,7 @@ def serve():
     logger.info(f"gRPC server started on port {grpc_port}")
 
     # Handle shutdown gracefully
-    def handle_sigterm(*args):
+    def handle_sigterm(*args: object) -> None:
         logger.info("Received shutdown signal, stopping...")
         done_event = server.stop(grace=30)
         done_event.wait()

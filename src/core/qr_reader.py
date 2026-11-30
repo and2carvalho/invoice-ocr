@@ -14,7 +14,9 @@ Phase 3: QReader (YOLOv8) detection + crop + aggressive pyzbar retry
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol
 
 import cv2
 import numpy as np
@@ -47,6 +49,10 @@ class QRReadResult:
     error: str | None = None
 
 
+class DecodedQR(Protocol):
+    data: bytes
+
+
 class QRCodeReader:
     """
     Reads QR codes from invoice images and extracts access keys.
@@ -64,7 +70,7 @@ class QRCodeReader:
         re.compile(r'(\d{44})'),  # Any 44-digit sequence
     ]
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the QR code reader."""
         if not PYZBAR_AVAILABLE:
             raise ImportError(
@@ -95,18 +101,21 @@ class QRCodeReader:
             ("270deg", cv2.ROTATE_90_COUNTERCLOCKWISE),
         ]
 
-        all_qr_data = []
+        all_qr_data: list[str] = []
 
+        fast_strategies: list[tuple[str, Callable[[np.ndarray], np.ndarray]]] = [
+            ("original", lambda img: img), ("grayscale", self._to_grayscale)
+        ]
         for rot_name, rot_code in rotations:
             rotated = image if rot_code is None else cv2.rotate(image, rot_code)
 
-            for prep_name, preprocess in [("original", lambda img: img), ("grayscale", self._to_grayscale)]:
+            for prep_name, preprocess in fast_strategies:
                 result = self._try_decode(preprocess(rotated), f"{rot_name}_{prep_name}", all_qr_data)
                 if result:
                     return result
 
         # Phase 2: Heavier preprocessing on all rotations
-        heavy_strategies = [
+        heavy_strategies: list[tuple[str, Callable[[np.ndarray], np.ndarray]]] = [
             ("scaled_1.5x", lambda img: self._scale(img, 1.5)),
             ("enhanced", self._enhance_contrast),
             ("binary", self._binary_threshold),
@@ -150,7 +159,7 @@ class QRCodeReader:
             error="No QR code detected in image",
         )
 
-    def _try_qreader(self, image: np.ndarray, all_qr_data: list) -> QRReadResult | None:
+    def _try_qreader(self, image: np.ndarray, all_qr_data: list[str]) -> QRReadResult | None:
         """
         Phase 3: Use QReader (YOLOv8) to detect QR, then crop and retry pyzbar.
 
@@ -218,12 +227,12 @@ class QRCodeReader:
                     return result
 
         except Exception as e:
-            logger.warning("QReader failed", error=str(e))
+            logger.warning("QReader failed", error_type=type(e).__name__)
 
         return None
 
     def _try_aggressive_qr_decode(
-        self, roi_gray: np.ndarray, all_qr_data: list
+        self, roi_gray: np.ndarray, all_qr_data: list[str]
     ) -> QRReadResult | None:
         """
         Try aggressive preprocessing + pyzbar on a cropped QR region.
@@ -235,7 +244,7 @@ class QRCodeReader:
 
         # Upscale 3x for better module resolution
         upscaled = cv2.resize(roi_gray, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-        padded = cv2.copyMakeBorder(upscaled, 50, 50, 50, 50, cv2.BORDER_CONSTANT, value=255)
+        padded = cv2.copyMakeBorder(upscaled, 50, 50, 50, 50, cv2.BORDER_CONSTANT, value=(255,))
 
         strategies.append(("upscaled_3x", padded))
 
@@ -282,7 +291,7 @@ class QRCodeReader:
 
         return None
 
-    def _try_decode(self, processed: np.ndarray, method_name: str, all_qr_data: list) -> QRReadResult | None:
+    def _try_decode(self, processed: np.ndarray, method_name: str, all_qr_data: list[str]) -> QRReadResult | None:
         """Try to decode QR and extract access key. Returns result or None."""
         qr_codes = self._decode_qr(processed)
         if qr_codes:
@@ -300,7 +309,7 @@ class QRCodeReader:
                 all_qr_data.append(raw_data)
         return None
 
-    def _decode_qr(self, image: np.ndarray) -> list:
+    def _decode_qr(self, image: np.ndarray) -> list[DecodedQR]:
         """Decode QR codes from image using pyzbar."""
         # Ensure image is in correct format
         if len(image.shape) == 3:
@@ -310,7 +319,7 @@ class QRCodeReader:
 
         # Decode only QR codes (not other barcodes)
         try:
-            return pyzbar.decode(gray, symbols=[ZBarSymbol.QRCODE])
+            return list(pyzbar.decode(gray, symbols=[ZBarSymbol.QRCODE]))
         except Exception:
             return []
 

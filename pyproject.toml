@@ -83,3 +83,9 @@ python_version = "3.11"
 strict = true
 warn_return_any = true
 warn_unused_ignores = true
+
+# These third-party/optional integrations lack complete typing metadata.
+# Keep strict checking on the application; only external imports are exempt.
+[[tool.mypy.overrides]]
+module = ["pytesseract", "pytesseract.*", "pyzbar", "pyzbar.*", "paddleocr", "paddleocr.*", "qreader", "qreader.*", "groq", "groq.*", "google.genai", "google.genai.*", "google", "grpc", "grpc.*", "grpc_health", "grpc_health.*"]
+ignore_missing_imports = true

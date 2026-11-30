@@ -86,7 +86,7 @@ def decode_base64_image(base64_string: str) -> np.ndarray:
         image_bytes = base64.b64decode(base64_string)
 
         # Open with PIL to handle various formats
-        pil_image = Image.open(io.BytesIO(image_bytes))
+        pil_image: Image.Image = Image.open(io.BytesIO(image_bytes))
 
         # Convert to RGB if necessary
         if pil_image.mode != "RGB":
@@ -204,6 +204,8 @@ async def process_image(request: ProcessRequest) -> ProcessResponse:
 
 def _build_success_response(result: HybridExtractionResult) -> ProcessResponse:
     """Build successful response from hybrid extraction result."""
+    if result.access_key is None:
+        raise ValueError("Successful extraction requires an access key")
     warnings = []
 
     # Add warnings based on extraction details

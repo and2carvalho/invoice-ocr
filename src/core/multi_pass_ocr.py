@@ -70,7 +70,7 @@ class MultiPassResult:
     total_passes: int
     successful_passes: int
     pass_results: list[PassResult] = field(default_factory=list)
-    quality_metrics: dict = field(default_factory=dict)
+    quality_metrics: dict[str, float] = field(default_factory=dict)
     requires_manual_review: bool = False
     review_reason: str | None = None
 
@@ -349,7 +349,7 @@ class MultiPassOCRProcessor:
 
         return processed
 
-    def _calculate_quality_metrics(self, image: np.ndarray) -> dict:
+    def _calculate_quality_metrics(self, image: np.ndarray) -> dict[str, float]:
         """Calculate image quality metrics."""
         if len(image.shape) == 3:
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -383,11 +383,11 @@ class MultiPassOCRProcessor:
                    brightness_score * 0.2 + noise_score * 0.2)
 
         return {
-            "blur_score": round(blur_score, 3),
-            "contrast_score": round(contrast_score, 3),
-            "brightness_score": round(brightness_score, 3),
-            "noise_score": round(noise_score, 3),
-            "overall_score": round(overall, 3),
+            "blur_score": round(float(blur_score), 3),
+            "contrast_score": round(float(contrast_score), 3),
+            "brightness_score": round(float(brightness_score), 3),
+            "noise_score": round(float(noise_score), 3),
+            "overall_score": round(float(overall), 3),
         }
 
     def _select_best_key(
@@ -451,7 +451,7 @@ class MultiPassOCRProcessor:
         self,
         best_key: str | None,
         consensus_score: float,
-        quality_metrics: dict,
+        quality_metrics: dict[str, float],
         pass_results: list[PassResult],
     ) -> tuple[bool, str | None]:
         """
@@ -505,7 +505,7 @@ class MultiPassOCRProcessor:
         # Low consensus (<30%) but structure is valid and at least 2 passes agree
         if consensus_score >= 0.17 and structure_valid and num_successful >= 2:
             # Check if the best key appears in at least 2 passes
-            keys_count = {}
+            keys_count: dict[str, int] = {}
             for p in successful_passes:
                 if p.best_key:
                     keys_count[p.best_key] = keys_count.get(p.best_key, 0) + 1

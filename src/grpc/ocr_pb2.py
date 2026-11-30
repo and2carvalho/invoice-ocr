@@ -57,7 +57,7 @@ class ExtractedFields:
     model: str = ""
     state_code: str = ""
 
-    def CopyFrom(self, other: "ExtractedFields"):
+    def CopyFrom(self, other: "ExtractedFields") -> None:
         self.cnpj = other.cnpj
         self.number = other.number
         self.series = other.series
@@ -81,7 +81,7 @@ class QualityMetrics:
     width: int = 0
     height: int = 0
 
-    def CopyFrom(self, other: "QualityMetrics"):
+    def CopyFrom(self, other: "QualityMetrics") -> None:
         self.blur_score = other.blur_score
         self.contrast_score = other.contrast_score
         self.width = other.width
@@ -102,7 +102,7 @@ class ErrorInfo:
     message: str = ""
     details: str = ""
 
-    def CopyFrom(self, other: "ErrorInfo"):
+    def CopyFrom(self, other: "ErrorInfo") -> None:
         self.type = other.type
         self.message = other.message
         self.details = other.details
@@ -122,7 +122,7 @@ class ExtractAccessKeyRequest:
     options: ExtractionOptions | None = None
     request_id: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.options is None:
             self.options = ExtractionOptions()
 
@@ -158,7 +158,7 @@ class ExtractAccessKeyResponse:
     processing_time_ms: int = 0
     error: ErrorInfo | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.extracted_fields is None:
             self.extracted_fields = ExtractedFields()
         if self.quality_metrics is None:
@@ -219,7 +219,7 @@ class ValidateAccessKeyResponse:
     extracted_fields: ExtractedFields | None = None
     error_message: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.extracted_fields is None:
             self.extracted_fields = ExtractedFields()
 

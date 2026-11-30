@@ -82,7 +82,7 @@ class ROIDetector:
                     keyword_y = y
                     keyword_h = word_h
 
-        if keyword_y is None:
+        if keyword_y is None or keyword_h is None:
             logger.debug("ROI detection: no access key keywords found")
             return None
 

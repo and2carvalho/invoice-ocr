@@ -64,7 +64,7 @@ class OCRServiceServicer:
         raise NotImplementedError("Method not implemented!")
 
 
-def add_OCRServiceServicer_to_server(servicer: OCRServiceServicer, server: grpc.Server):
+def add_OCRServiceServicer_to_server(servicer: OCRServiceServicer, server: grpc.Server) -> None:
     """Register servicer with gRPC server."""
     rpc_method_handlers = {
         "ExtractAccessKey": grpc.unary_unary_rpc_method_handler(

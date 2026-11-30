@@ -25,7 +25,7 @@ logger = structlog.get_logger()
 class OCRServiceServicer(ocr_pb2_grpc.OCRServiceServicer):
     """Implementation of the OCRService gRPC service."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the OCR servicer with required components."""
         settings = get_settings()
 
@@ -37,8 +37,11 @@ class OCRServiceServicer(ocr_pb2_grpc.OCRServiceServicer):
         )
 
         # Initialize hybrid extractor
+        def recognize(img: np.ndarray, psm: int) -> str:
+            return self.ocr_engine.process(img).text
+
         self.extractor = HybridExtractor(
-            ocr_function=lambda img, psm=None: self.ocr_engine.process(img).text,
+            ocr_function=recognize,
             use_qr=True,
             use_paddle=settings.use_paddle_ocr,
             validate_with_ocr=False,
@@ -83,7 +86,7 @@ class OCRServiceServicer(ocr_pb2_grpc.OCRServiceServicer):
                 )
 
             # Get extraction options
-            options = request.options
+            options = request.options or ocr_pb2.ExtractionOptions()
             use_qr = options.use_qr_code if options.HasField("use_qr_code") else True
             fallback_ocr = options.fallback_to_ocr if options.HasField("fallback_to_ocr") else True
             expected_cnpj = (options.expected_cnpj or "").strip() or None
@@ -119,6 +122,7 @@ class OCRServiceServicer(ocr_pb2_grpc.OCRServiceServicer):
 
             # Add extracted fields if we have a valid key
             if result.access_key and result.checksum_valid:
+                assert response.extracted_fields is not None
                 response.extracted_fields.CopyFrom(
                     ocr_pb2.ExtractedFields(
                         cnpj=result.cnpj or "",
@@ -131,6 +135,7 @@ class OCRServiceServicer(ocr_pb2_grpc.OCRServiceServicer):
                 )
 
             # Add quality metrics
+            assert response.quality_metrics is not None
             response.quality_metrics.CopyFrom(
                 ocr_pb2.QualityMetrics(
                     blur_score=result.blur_score,
@@ -147,6 +152,7 @@ class OCRServiceServicer(ocr_pb2_grpc.OCRServiceServicer):
             # Add error if not successful
             if not result.success:
                 if result.method == ExtractionMethod.NONE:
+                    assert response.error is not None
                     response.error.CopyFrom(
                         ocr_pb2.ErrorInfo(
                             type=ocr_pb2.ERROR_TYPE_OCR_FAILED,
@@ -155,11 +161,12 @@ class OCRServiceServicer(ocr_pb2_grpc.OCRServiceServicer):
                         )
                     )
                 elif not result.checksum_valid:
+                    assert response.error is not None
                     response.error.CopyFrom(
                         ocr_pb2.ErrorInfo(
                             type=ocr_pb2.ERROR_TYPE_INVALID_ACCESS_KEY,
                             message="Invalid checksum",
-                            details=f"Extracted key failed Módulo 11 validation: {result.access_key}",
+                            details="Extracted key failed Módulo 11 validation",
                         )
                     )
 
@@ -203,6 +210,7 @@ class OCRServiceServicer(ocr_pb2_grpc.OCRServiceServicer):
             )
 
             if result.components:
+                assert response.extracted_fields is not None
                 response.extracted_fields.CopyFrom(
                     ocr_pb2.ExtractedFields(
                         cnpj=getattr(result.components, 'cnpj', '') or '',

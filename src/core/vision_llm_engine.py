@@ -14,6 +14,7 @@ import base64
 import os
 import re
 import time
+from typing import Any
 
 import cv2
 import numpy as np
@@ -51,10 +52,10 @@ class VisionLLMEngine:
         groq_model: str = "meta-llama/llama-4-scout-17b-16e-instruct",
         gemini_model: str = "gemini-2.0-flash",
     ):
-        self._groq_client = None
-        self._gemini_client = None
-        self._available = None
-        self._backend = None  # "groq" or "gemini"
+        self._groq_client: Any = None
+        self._gemini_client: Any = None
+        self._available: bool | None = None
+        self._backend: str | None = None  # "groq" or "gemini"
 
         self._groq_api_key = groq_api_key
         self._gemini_api_key = gemini_api_key
@@ -102,7 +103,7 @@ class VisionLLMEngine:
         logger.info("Vision LLM not available: no GROQ_API_KEY or GEMINI_API_KEY configured")
         return False
 
-    def extract(self, image: np.ndarray) -> dict:
+    def extract(self, image: np.ndarray) -> dict[str, Any]:
         """Extract access key from image using vision LLM."""
         if not self.available:
             return self._empty_result(0, error="No vision LLM configured")
@@ -114,7 +115,7 @@ class VisionLLMEngine:
 
         return self._empty_result(0, error="No backend available")
 
-    def _extract_groq(self, image: np.ndarray) -> dict:
+    def _extract_groq(self, image: np.ndarray) -> dict[str, Any]:
         """Extract using Groq (Llama 4 Scout)."""
         t0 = time.time()
 
@@ -152,16 +153,16 @@ class VisionLLMEngine:
             )
 
             elapsed_ms = int((time.time() - t0) * 1000)
-            text = response.choices[0].message.content.strip()
+            text = (response.choices[0].message.content or "").strip()
 
             return self._parse_response(text, elapsed_ms, "groq_llama4")
 
         except Exception as e:
             elapsed_ms = int((time.time() - t0) * 1000)
-            logger.error("Groq extraction failed", error=str(e))
-            return self._empty_result(elapsed_ms, error=str(e))
+            logger.error("Groq extraction failed", error=type(e).__name__)
+            return self._empty_result(elapsed_ms, error=type(e).__name__)
 
-    def _extract_gemini(self, image: np.ndarray) -> dict:
+    def _extract_gemini(self, image: np.ndarray) -> dict[str, Any]:
         """Extract using Gemini Flash."""
         t0 = time.time()
 
@@ -189,16 +190,16 @@ class VisionLLMEngine:
             )
 
             elapsed_ms = int((time.time() - t0) * 1000)
-            text = response.text.strip()
+            text = (response.text or "").strip()
 
             return self._parse_response(text, elapsed_ms, "gemini_flash")
 
         except Exception as e:
             elapsed_ms = int((time.time() - t0) * 1000)
-            logger.error("Gemini extraction failed", error=str(e))
-            return self._empty_result(elapsed_ms, error=str(e))
+            logger.error("Gemini extraction failed", error=type(e).__name__)
+            return self._empty_result(elapsed_ms, error=type(e).__name__)
 
-    def _parse_response(self, text: str, elapsed_ms: int, method: str) -> dict:
+    def _parse_response(self, text: str, elapsed_ms: int, method: str) -> dict[str, Any]:
         """Parse LLM response and extract access key."""
         if text == "NONE" or not text:
             return self._empty_result(elapsed_ms)
@@ -207,7 +208,7 @@ class VisionLLMEngine:
 
         if len(digits) < 44:
             logger.debug("Vision LLM returned insufficient digits",
-                         digits_count=len(digits), raw=text[:100], method=method)
+                         digits_count=len(digits), method=method)
             return self._empty_result(elapsed_ms)
 
         key = digits[:44]
@@ -226,7 +227,7 @@ class VisionLLMEngine:
             "cnpj": getattr(validation.components, "cnpj", None) if validation.components else None,
         }
 
-    def _empty_result(self, time_ms: int, error: str | None = None) -> dict:
+    def _empty_result(self, time_ms: int, error: str | None = None) -> dict[str, Any]:
         return {
             "success": False,
             "key": None,

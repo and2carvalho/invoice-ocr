@@ -218,7 +218,7 @@ class ImagePreprocessor:
         # Normalize to 0-1 (empirical thresholds)
         # < 100: very blurry, > 500: sharp
         score = min(variance / 500.0, 1.0)
-        return max(score, 0.0)
+        return float(max(score, 0.0))
 
     def _measure_contrast(self, gray: np.ndarray) -> float:
         """
@@ -231,7 +231,7 @@ class ImagePreprocessor:
         # Normalize to 0-1 (empirical thresholds)
         # < 30: low contrast, > 70: good contrast
         score = min(std / 70.0, 1.0)
-        return max(score, 0.0)
+        return float(max(score, 0.0))
 
     def _measure_brightness(self, gray: np.ndarray) -> float:
         """
@@ -240,7 +240,7 @@ class ImagePreprocessor:
         Returns value between 0 (dark) and 1 (bright).
         """
         mean = gray.mean()
-        return mean / 255.0
+        return float(mean / 255.0)
 
     def _estimate_noise(self, gray: np.ndarray) -> float:
         """
@@ -261,7 +261,7 @@ class ImagePreprocessor:
         # Normalize (empirical: high std = noisy)
         # < 20: clean, > 50: noisy
         score = 1.0 - min(gradient_std / 50.0, 1.0)
-        return max(score, 0.0)
+        return float(max(score, 0.0))
 
     def _normalize_size(
         self, image: np.ndarray, min_dim: int, max_dim: int
