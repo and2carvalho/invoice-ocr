@@ -12,7 +12,13 @@ and explicit cleanup when running on memory-constrained systems.
 import os
 import re
 import time
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any, Protocol
 
+import cv2
 import numpy as np
 import structlog
 
@@ -25,6 +31,20 @@ _DESKEW_ENABLED = os.environ.get("PADDLE_DESKEW", "1") not in ("0", "false", "Fa
 logger = structlog.get_logger()
 
 
+class Predictor(Protocol):
+    def predict(self, input: str) -> Iterable[Mapping[str, Any]]: ...
+
+
+@contextmanager
+def _temporary_image(image: np.ndarray) -> Iterator[str]:
+    """Private directory, cleanup on every Python return or exception."""
+    with TemporaryDirectory(prefix="invoice-ocr-") as directory:
+        path = str(Path(directory) / "image.jpg")
+        if not cv2.imwrite(path, image):
+            raise OSError("Could not write temporary OCR image")
+        yield path
+
+
 class PaddleOCREngine:
     """
     PaddleOCR-based access key extractor.
@@ -33,14 +53,14 @@ class PaddleOCREngine:
     1.5GB of RAM when not needed.
     """
 
-    def __init__(self, timeout: int = 120):
+    def __init__(self, timeout: int = 120) -> None:
         """
         Args:
             timeout: Max seconds for PaddleOCR processing per image
         """
-        self._ocr = None
-        self._ocr_server = None
-        self._available = None
+        self._ocr: Predictor | None = None
+        self._ocr_server: Predictor | None = None
+        self._available: bool | None = None
         self.timeout = timeout
         self.extractor = AccessKeyExtractor()
 
@@ -54,12 +74,12 @@ class PaddleOCREngine:
             except ImportError:
                 self._available = False
                 logger.info("PaddleOCR not available")
-        return self._available
+        return self._available is True
 
-    def _ensure_loaded(self):
+    def _ensure_loaded(self) -> Predictor:
         """Lazy-load PaddleOCR models."""
         if self._ocr is not None:
-            return
+            return self._ocr
 
         if not self.available:
             raise RuntimeError("PaddleOCR not installed")
@@ -73,18 +93,17 @@ class PaddleOCREngine:
             use_doc_unwarping=False,
             text_detection_model_name="PP-OCRv5_mobile_det",
             text_recognition_model_name="latin_PP-OCRv5_mobile_rec",
-            lang="pt",
         )
         logger.info("PaddleOCR loaded (mobile det + rec)")
+        return self._ocr
 
-    def _ensure_server_loaded(self):
+    def _ensure_server_loaded(self) -> Predictor:
         """Load server detection model (heavier but more accurate)."""
         if self._ocr_server is not None:
-            return
+            return self._ocr_server
 
         # Unload mobile first to save memory
         if self._ocr is not None:
-            del self._ocr
             self._ocr = None
             import gc
             gc.collect()
@@ -98,23 +117,21 @@ class PaddleOCREngine:
             use_doc_unwarping=False,
             text_detection_model_name="PP-OCRv5_server_det",
             text_recognition_model_name="latin_PP-OCRv5_mobile_rec",
-            lang="pt",
         )
         logger.info("PaddleOCR server loaded")
+        return self._ocr_server
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         """Release PaddleOCR models from memory."""
         import gc
         if self._ocr is not None:
-            del self._ocr
             self._ocr = None
         if self._ocr_server is not None:
-            del self._ocr_server
             self._ocr_server = None
         gc.collect()
         logger.info("PaddleOCR unloaded from memory")
 
-    def extract(self, image: np.ndarray) -> dict:
+    def extract(self, image: np.ndarray) -> dict[str, Any]:
         """
         Extract access key from image using PaddleOCR.
 
@@ -134,15 +151,10 @@ class PaddleOCREngine:
         if not self.available:
             return self._empty_result(0, error="PaddleOCR not available")
 
-        self._ensure_loaded()
-
-        t0 = time.time()
-
+        t0 = time.monotonic()
+        stack = ExitStack()
         try:
-            import os
-            import tempfile
-
-            import cv2
+            self._ensure_loaded()
 
             # B1.E1: aggressive deskew before predict() — Hough-based.
             # PaddleOCR text detection fragments the 44-digit key when the
@@ -155,13 +167,10 @@ class PaddleOCREngine:
                 image_for_predict = image
 
             # Save to temp file (PaddleOCR works better with file paths)
-            with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as f:
-                tmp_path = f.name
-                cv2.imwrite(tmp_path, image_for_predict)
+            tmp_path = stack.enter_context(_temporary_image(image_for_predict))
+            results = list(self._ensure_loaded().predict(tmp_path))
 
-            results = list(self._ocr.predict(tmp_path))
-
-            elapsed_ms = int((time.time() - t0) * 1000)
+            elapsed_ms = int((time.monotonic() - t0) * 1000)
 
             if not results:
                 return self._empty_result(elapsed_ms)
@@ -170,7 +179,7 @@ class PaddleOCREngine:
             rec_texts = res.get("rec_texts", [])
             rec_scores = res.get("rec_scores", [])
 
-            if not rec_texts:
+            if len(rec_texts) == 0:
                 return self._empty_result(elapsed_ms)
 
             # Strategy 1: Extract from full concatenated text
@@ -252,7 +261,7 @@ class PaddleOCREngine:
             # is robust to small rotations but fails on aggressive deskew (>5°)
             # because the keyword text gets pushed off the expected baseline.
             if not key:
-                key = self._try_roi_crop(image, tmp_path)
+                key = self._try_roi_crop(image)
 
             # B6.E8: server_det on the ROI crop (not the full image). When the
             # keyword-based ROI is detectable but mobile_det missed the key
@@ -270,30 +279,20 @@ class PaddleOCREngine:
             # digit only after rotation). Whichever validates first wins. Skip
             # the deskewed pass when no rotation was applied.
             if not key:
-                with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as f:
-                    server_path = f.name
-                    cv2.imwrite(server_path, image)
-                try:
+                with _temporary_image(image) as server_path:
                     key = self._retry_with_server(server_path)
-                finally:
-                    try:
-                        os.unlink(server_path)
-                    except Exception:
-                        pass
                 if not key and image_for_predict is not image:
                     # tmp_path already holds the deskewed image
                     key = self._retry_with_server(tmp_path)
-                elapsed_ms = int((time.time() - t0) * 1000)
+                elapsed_ms = int((time.monotonic() - t0) * 1000)
 
-            # Cleanup temp file
-            os.unlink(tmp_path)
-
+            elapsed_ms = int((time.monotonic() - t0) * 1000)
             if not key:
                 return self._empty_result(elapsed_ms, lines=len(rec_texts))
 
             # Validate
             validation = validate_access_key(key)
-            avg_score = sum(rec_scores) / len(rec_scores) if rec_scores else 0.0
+            avg_score = float(sum(rec_scores) / len(rec_scores)) if len(rec_scores) else 0.0
 
             return {
                 "success": validation.is_valid,
@@ -310,15 +309,11 @@ class PaddleOCREngine:
             }
 
         except Exception as e:
-            elapsed_ms = int((time.time() - t0) * 1000)
-            logger.error("PaddleOCR extraction failed", error=str(e))
-            # Cleanup temp file on error
-            try:
-                import os
-                os.unlink(tmp_path)
-            except Exception:
-                pass
-            return self._empty_result(elapsed_ms, error=str(e))
+            elapsed_ms = int((time.monotonic() - t0) * 1000)
+            logger.error("PaddleOCR extraction failed", error_type=type(e).__name__)
+            return self._empty_result(elapsed_ms, error=type(e).__name__)
+        finally:
+            stack.close()
 
     @staticmethod
     def _best_hamming_44(cand: str, anchor: str) -> int:
@@ -337,7 +332,7 @@ class PaddleOCREngine:
                     break
         return best
 
-    def _try_roi_from_polys(self, image: np.ndarray, rec_texts: list[str], rec_polys) -> str | None:
+    def _try_roi_from_polys(self, image: np.ndarray, rec_texts: list[str], rec_polys: Any) -> str | None:
         """B1': Crop the digit-densest line via paddle's own rec_polys + re-predict.
 
         Tight crop with 3x upscale, then re-run paddle predict on the crop. Often
@@ -348,11 +343,6 @@ class PaddleOCREngine:
         FPs but it never produces a TP either — reverted.)
         """
         try:
-            import os
-            import tempfile
-
-            import cv2
-            import numpy as np
 
             polys_arr = np.asarray(rec_polys)
 
@@ -384,15 +374,12 @@ class PaddleOCREngine:
                 crop = image[y0:y1, x0:x1]
                 scaled = cv2.resize(crop, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
 
-                with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as f:
-                    crop_path = f.name
-                    cv2.imwrite(crop_path, scaled)
-                try:
-                    results = list(self._ocr.predict(crop_path))
+                with _temporary_image(scaled) as crop_path:
+                    results = list(self._ensure_loaded().predict(crop_path))
                     if not results:
                         continue
-                    crop_texts = results[0].get("rec_texts", []) or []
-                    if not crop_texts:
+                    crop_texts = results[0].get("rec_texts", [])
+                    if len(crop_texts) == 0:
                         continue
                     logger.debug(
                         "B1' poly-ROI re-predict",
@@ -403,27 +390,18 @@ class PaddleOCREngine:
                     found = self._extract_key_from_texts(crop_texts)
                     if found:
                         return found
-                finally:
-                    try:
-                        os.unlink(crop_path)
-                    except Exception:
-                        pass
             return None
         except Exception as e:
-            logger.debug("B1' poly-ROI failed", error=str(e))
+            logger.debug("B1' poly-ROI failed", error_type=type(e).__name__)
             return None
 
-    def _try_roi_crop(self, image: np.ndarray, tmp_path: str) -> str | None:
+    def _try_roi_crop(self, image: np.ndarray) -> str | None:
         """
         Crop the access key region and re-run PaddleOCR on just that area.
         When PaddleOCR reads the full image, it may fragment the key across lines.
         A tight crop forces it to read the key as a single line.
         """
         try:
-            import os
-            import tempfile
-
-            import cv2
 
             from .roi_detector import ROIDetector
 
@@ -445,27 +423,20 @@ class PaddleOCREngine:
             scaled = cv2.resize(roi_color, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
 
             # Save ROI to temp file
-            with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as f:
-                roi_path = f.name
-                cv2.imwrite(roi_path, scaled)
-
-            try:
-                results = list(self._ocr.predict(roi_path))
+            with _temporary_image(scaled) as roi_path:
+                results = list(self._ensure_loaded().predict(roi_path))
                 if not results:
                     return None
                 rec_texts = results[0].get("rec_texts", [])
-                if not rec_texts:
+                if len(rec_texts) == 0:
                     return None
 
-                logger.debug("ROI crop PaddleOCR", lines=len(rec_texts),
-                             texts=[t for t in rec_texts if len(re.sub(r"[^0-9]", "", t)) >= 4])
+                logger.debug("ROI crop PaddleOCR", lines=len(rec_texts))
 
                 return self._extract_key_from_texts(rec_texts)
-            finally:
-                os.unlink(roi_path)
 
         except Exception as e:
-            logger.debug("ROI crop failed", error=str(e))
+            logger.debug("ROI crop failed", error_type=type(e).__name__)
             return None
 
     def _try_roi_with_server(self, image: np.ndarray) -> str | None:
@@ -475,10 +446,6 @@ class PaddleOCREngine:
         recognizer focuses on a clean digit region.
         """
         try:
-            import os
-            import tempfile
-
-            import cv2
 
             from .roi_detector import ROIDetector
 
@@ -493,36 +460,19 @@ class PaddleOCREngine:
                 roi_color = roi
             scaled = cv2.resize(roi_color, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
 
-            with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as f:
-                roi_path = f.name
-                cv2.imwrite(roi_path, scaled)
-
-            try:
-                self._ensure_server_loaded()
-                results = list(self._ocr_server.predict(roi_path))
+            with _temporary_image(scaled) as roi_path:
+                results = list(self._ensure_server_loaded().predict(roi_path))
                 if not results:
                     return None
                 rec_texts = results[0].get("rec_texts", [])
-                if not rec_texts:
+                if len(rec_texts) == 0:
                     return None
                 logger.debug("B6.E8 server-on-ROI", lines=len(rec_texts))
                 key = self._extract_key_from_texts(rec_texts)
-                if not key:
-                    digit_lines = [
-                        re.sub(r"[^0-9]", "", t)
-                        for t in rec_texts
-                        if len(re.sub(r"[^0-9]", "", t)) >= 4
-                    ]
-                    logger.debug("B6.E8 server-on-ROI no key", digit_lines=digit_lines[:6])
                 return key
-            finally:
-                try:
-                    os.unlink(roi_path)
-                except Exception:
-                    pass
 
         except Exception as e:
-            logger.debug("B6.E8 server-on-ROI failed", error=str(e))
+            logger.debug("B6.E8 server-on-ROI failed", error_type=type(e).__name__)
             return None
 
     def _retry_with_server(self, image_path: str) -> str | None:
@@ -530,20 +480,18 @@ class PaddleOCREngine:
         # (B1.E5 unsharp mask before server retry tested 2026-04-29: regression
         # 1→0 matches in smoke set — reverted)
         try:
-            self._ensure_server_loaded()
-
-            results = list(self._ocr_server.predict(image_path))
+            results = list(self._ensure_server_loaded().predict(image_path))
             if not results:
                 return None
 
             rec_texts = results[0].get("rec_texts", [])
-            if not rec_texts:
+            if len(rec_texts) == 0:
                 return None
 
             return self._extract_key_from_texts(rec_texts)
 
         except Exception as e:
-            logger.debug("PaddleOCR server retry failed", error=str(e))
+            logger.debug("PaddleOCR server retry failed", error_type=type(e).__name__)
             return None
 
     def _extract_key_from_texts(self, rec_texts: list[str]) -> str | None:
@@ -617,7 +565,7 @@ class PaddleOCREngine:
                                         return r.key
         return None
 
-    def _empty_result(self, time_ms: int, lines: int = 0, error: str | None = None) -> dict:
+    def _empty_result(self, time_ms: int, lines: int = 0, error: str | None = None) -> dict[str, Any]:
         return {
             "success": False,
             "key": None,

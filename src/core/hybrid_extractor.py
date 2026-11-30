@@ -13,8 +13,10 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any
 
 import numpy as np
+import structlog
 
 from ..extraction.validator import validate_access_key
 from .paddle_ocr_engine import PaddleOCREngine
@@ -80,6 +82,7 @@ class HybridExtractionResult:
     paddle_key: str | None = None
     paddle_attempted: bool = False
     paddle_success: bool = False
+    paddle_error: str | None = None
     gemini_key: str | None = None
     gemini_attempted: bool = False
     gemini_success: bool = False
@@ -239,7 +242,7 @@ class HybridExtractor:
             expected_cnpj=expected_cnpj,
         )
 
-    def _try_vision_llm(self, image: np.ndarray) -> dict | None:
+    def _try_vision_llm(self, image: np.ndarray) -> dict[str, Any] | None:
         """Try Vision LLM extraction (Groq or Gemini). Only called as last resort."""
         try:
             if self._vision_engine is None:
@@ -260,25 +263,26 @@ class HybridExtractor:
         except Exception:
             return None
 
-    def _try_paddle(self, image: np.ndarray) -> dict | None:
+    def _try_paddle(self, image: np.ndarray) -> dict[str, Any] | None:
         """Try PaddleOCR extraction. Lazy-loads the engine on first call."""
         try:
             if self._paddle_engine is None:
                 self._paddle_engine = PaddleOCREngine()
 
             if not self._paddle_engine.available:
-                return None
+                return {"success": False, "error": "PaddleUnavailable"}
 
             return self._paddle_engine.extract(image)
-        except Exception:
-            return None
+        except Exception as exc:
+            structlog.get_logger().warning("PaddleOCR attempt failed", error_type=type(exc).__name__)
+            return {"success": False, "error": type(exc).__name__}
 
     def _build_result(
         self,
         qr_result: QRReadResult | None,
         ocr_result: SmartOCRResult | None,
-        paddle_result: dict | None,
-        gemini_result: dict | None,
+        paddle_result: dict[str, Any] | None,
+        gemini_result: dict[str, Any] | None,
         start_time: float,
         expected_cnpj: str | None = None,
     ) -> HybridExtractionResult:
@@ -368,7 +372,8 @@ class HybridExtractor:
             ocr_attempted=ocr_result is not None,
             ocr_success=ocr_result.success if ocr_result else False,
             paddle_attempted=paddle_result is not None,
-            paddle_success=paddle_result.get("success", False) if paddle_result else False,
+            paddle_success=bool(paddle_result.get("success", False)) if paddle_result else False,
+            paddle_error=paddle_result.get("error") if paddle_result else None,
             gemini_attempted=gemini_result is not None,
             gemini_success=gemini_result.get("success", False) if gemini_result else False,
             qr_key=qr_key,
@@ -388,9 +393,9 @@ class HybridExtractor:
         ocr_key: str | None,
         ocr_result: SmartOCRResult | None,
         paddle_key: str | None = None,
-        paddle_result: dict | None = None,
+        paddle_result: dict[str, Any] | None = None,
         gemini_key: str | None = None,
-        gemini_result: dict | None = None,
+        gemini_result: dict[str, Any] | None = None,
     ) -> tuple[ExtractionMethod, str | None, float]:
         """Determine the best result from QR, Tesseract OCR, PaddleOCR, and Gemini."""
 
@@ -479,7 +484,7 @@ class HybridExtractor:
 
         # QR and OCR disagree
         if method == ExtractionMethod.BOTH_DIFFERENT:
-            return True, f"QR ({qr_key}) e OCR ({ocr_key}) extraíram chaves diferentes"
+            return True, "QR e OCR extraíram chaves diferentes"
 
         # No key found
         if method == ExtractionMethod.NONE:

@@ -2,7 +2,7 @@
 
 Verifies that:
 1. When no expected_cnpj is passed, behavior matches today's flow.
-2. When expected_cnpj matches the extracted key's CNPJ, success=True, no review.
+2. When expected_cnpj matches the extracted key's CNPJ, success=True, review required for single-engine OCR.
 3. When expected_cnpj differs, success=False, requires_review=True with reason.
 4. The gRPC servicer pulls expected_cnpj from ExtractionOptions and forwards
    it to HybridExtractor.process(expected_cnpj=...).
@@ -70,11 +70,11 @@ def test_key_cnpj_length():
 
 
 def test_no_expected_cnpj_means_unchanged_behavior(extractor_with_mocked_ocr, fake_image):
-    """Today's default path: no CNPJ cross-check, key accepted as-is."""
+    """Today's default path: no CNPJ cross-check, valid candidate, review required."""
     result = extractor_with_mocked_ocr.process(fake_image)
     assert result.success is True
     assert result.access_key == KEY_VALID
-    assert result.requires_review is False
+    assert result.requires_review is True
     assert result.review_reason is None or "CNPJ" not in (result.review_reason or "")
 
 
@@ -82,7 +82,7 @@ def test_matching_expected_cnpj_keeps_success(extractor_with_mocked_ocr, fake_im
     result = extractor_with_mocked_ocr.process(fake_image, expected_cnpj=CNPJ_OF_KEY)
     assert result.success is True
     assert result.access_key == KEY_VALID
-    assert result.requires_review is False
+    assert result.requires_review is True
 
 
 def test_matching_expected_cnpj_with_zfill_padding(extractor_with_mocked_ocr, fake_image):
@@ -92,7 +92,7 @@ def test_matching_expected_cnpj_with_zfill_padding(extractor_with_mocked_ocr, fa
         pytest.skip("test sample does not have a leading zero — zfill path n/a")
     result = extractor_with_mocked_ocr.process(fake_image, expected_cnpj=short)
     assert result.success is True
-    assert result.requires_review is False
+    assert result.requires_review is True
 
 
 def test_mismatching_expected_cnpj_flags_review(extractor_with_mocked_ocr, fake_image):

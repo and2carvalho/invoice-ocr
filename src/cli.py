@@ -12,7 +12,8 @@ def main() -> int:
     extract = commands.add_parser("extract")
     extract.add_argument("image", type=Path)
     extract.add_argument("--expected-cnpj")
-    extract.add_argument("--paddle", action="store_true")
+    extract.add_argument("--profile", choices=("fast", "accurate"), default="fast")
+    extract.add_argument("--paddle", action="store_true", help="Alias for the accurate profile")
     extract.add_argument("--allow-cloud-vision", action="store_true")
     validate = commands.add_parser("validate")
     validate.add_argument("key", nargs="?", help="Read from stdin when omitted")
@@ -20,15 +21,16 @@ def main() -> int:
     from .extraction.validator import validate_access_key
 
     if args.command == "validate":
-        result = validate_access_key(args.key or sys.stdin.read().strip())
-        print(json.dumps({"success": result.is_valid, "checksum_valid": result.checksum_valid,
-                          "error": result.error}, ensure_ascii=False))
-        return 0 if result.is_valid else 2
+        validation = validate_access_key(args.key or sys.stdin.read().strip())
+        print(json.dumps({"success": validation.is_valid, "checksum_valid": validation.checksum_valid,
+                          "error": validation.error}, ensure_ascii=False))
+        return 0 if validation.is_valid else 2
 
     os.environ["ALLOW_CLOUD_VISION"] = "true" if args.allow_cloud_vision else "false"
     import logging
 
     import cv2
+    import numpy as np
     import pytesseract
     import structlog
 
@@ -44,17 +46,26 @@ def main() -> int:
             raise ValueError("Unsupported or unreadable image")
         if args.expected_cnpj and (not args.expected_cnpj.isascii() or not args.expected_cnpj.isdigit() or len(args.expected_cnpj) > 14):
             raise ValueError("Invalid expected issuer format")
-        extractor = HybridExtractor(
-            ocr_function=lambda img, psm=6: pytesseract.image_to_string(
+        def recognize(img: np.ndarray, psm: int) -> str:
+            return str(pytesseract.image_to_string(
                 img, lang=settings.tesseract_lang, config=f"--psm {psm or 6}",
-                timeout=settings.tesseract_timeout_seconds),
-            use_paddle=args.paddle,
+                timeout=settings.tesseract_timeout_seconds))
+
+        accurate = args.paddle or args.profile == "accurate"
+        extractor = HybridExtractor(
+            ocr_function=recognize,
+            use_paddle=accurate,
+            cross_engine_threshold=1.0 if accurate else None,
         )
         result = extractor.process(image, expected_cnpj=args.expected_cnpj)
         print(json.dumps({"success": result.success, "access_key": result.access_key,
                           "method": result.method.value, "checksum_valid": result.checksum_valid,
                           "confidence": result.confidence, "requires_review": result.requires_review,
-                          "processing_time_ms": result.processing_time_ms}))
+                          "processing_time_ms": result.processing_time_ms,
+                          "accepted": result.success and not result.requires_review,
+                          "review_reason": result.review_reason,
+                          "paddle_attempted": result.paddle_attempted,
+                          "paddle_error": result.paddle_error}))
         return 0 if result.success and not result.requires_review else 2
     except (OSError, ValueError) as exc:
         print(json.dumps({"success": False, "requires_review": True, "error": type(exc).__name__}))

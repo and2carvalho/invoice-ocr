@@ -38,7 +38,7 @@ def _estimate_skew_angle(gray: np.ndarray, max_angle_deg: float = 20.0) -> float
         return None
 
     angles: list[float] = []
-    for x1, y1, x2, y2 in lines[:, 0]:
+    for x1, y1, x2, y2 in np.asarray(lines).reshape(-1, 4):
         dx, dy = x2 - x1, y2 - y1
         if dx == 0:
             continue

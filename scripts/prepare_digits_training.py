@@ -269,7 +269,7 @@ def find_digit_region_by_full_ocr(gray: np.ndarray, expected_key: str) -> np.nda
         # Score each line
         best_roi = None
         best_score = 0
-        for key, info in line_digits.items():
+        for info in line_digits.values():
             digits = info["digits"]
             if len(digits) < 8:
                 continue

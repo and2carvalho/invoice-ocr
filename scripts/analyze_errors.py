@@ -25,15 +25,12 @@ def load_results(filepath: str) -> list[dict]:
 def categorize_error(row: dict) -> str:
     """Categorize a failed row into error type."""
     method = row.get("method", "")
-    qr_success = row.get("qr_success", "") == "True"
-    ocr_success = row.get("ocr_success", "") == "True"
     checksum_valid = row.get("checksum_valid", "") == "True"
     has_gt = row.get("has_ground_truth", "") == "True"
     extracted = row.get("extracted_key", "")
     ground_truth = row.get("ground_truth", "")
     review_reason = row.get("review_reason", "")
     image_quality = float(row.get("image_quality", "0") or "0")
-    blur_score = float(row.get("blur_score", "0") or "0")
     error = row.get("error", "")
 
     if error:
@@ -49,7 +46,7 @@ def categorize_error(row: dict) -> str:
     if has_gt and extracted and extracted != ground_truth:
         # Count differing digits
         if len(extracted) == 44 and len(ground_truth) == 44:
-            diff_count = sum(1 for a, b in zip(extracted, ground_truth) if a != b)
+            diff_count = sum(1 for a, b in zip(extracted, ground_truth, strict=True) if a != b)
             if diff_count <= 3:
                 return f"CHAVE_QUASE_CERTA_{diff_count}_DIGITOS"
             return "CHAVE_COMPLETAMENTE_ERRADA"

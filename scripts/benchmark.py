@@ -25,7 +25,7 @@ import cv2
 import numpy as np
 
 
-class _ImageTimeout(Exception):
+class _ImageTimeout(BaseException):
     """Raised by SIGALRM handler when a single image exceeds the per-image cap."""
     pass
 
@@ -37,8 +37,8 @@ def _alarm_handler(signum, frame):
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-from src.core.hybrid_extractor import HybridExtractor
-from src.core.qr_reader import check_pyzbar_available
+from src.core.hybrid_extractor import HybridExtractor  # noqa: E402
+from src.core.qr_reader import check_pyzbar_available  # noqa: E402
 
 
 def create_ocr_function(lang: str = "por"):
@@ -46,6 +46,9 @@ def create_ocr_function(lang: str = "por"):
     try:
         import pytesseract
         pytesseract.get_tesseract_version()
+        missing = set(lang.split("+")) - set(pytesseract.get_languages(config=""))
+        if missing:
+            raise RuntimeError(f"Missing Tesseract languages: {sorted(missing)}")
 
         def ocr_fn(image: np.ndarray, psm: int) -> str:
             config = f"--psm {psm} --oem 3"
@@ -54,12 +57,7 @@ def create_ocr_function(lang: str = "por"):
         return ocr_fn, True
     except Exception as e:
         print(f"[WARN] Tesseract nao disponivel: {e}")
-        print("[WARN] Benchmark rodara apenas com QR code (sem OCR fallback)")
-
-        def ocr_fn_stub(image: np.ndarray, psm: int) -> str:
-            return ""
-
-        return ocr_fn_stub, False
+        raise RuntimeError("Cannot run a comparable OCR benchmark") from e
 
 
 def load_ground_truth(csv_dir: str) -> dict[str, dict]:
@@ -121,12 +119,17 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
         print("  X-engine:  OFF (B8)")
 
     extractor = HybridExtractor(
-    ocr_function=ocr_fn,
-    use_qr=use_qr,
-    use_paddle=use_paddle,
-    validate_with_ocr=False,
-    cross_engine_threshold=cross_engine_threshold,
+        ocr_function=ocr_fn,
+        use_qr=use_qr,
+        use_paddle=use_paddle,
+        validate_with_ocr=False,
+        cross_engine_threshold=cross_engine_threshold,
     )
+
+    # Benchmark never sends invoice images to cloud services.
+    os.environ["ALLOW_CLOUD_VISION"] = "false"
+    from src.config import get_settings
+    get_settings.cache_clear()
 
     # Load data
     print("\nCarregando ground truth...")
@@ -219,7 +222,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
             result = None
             print(f"\n[TIMEOUT] {invoice_id} excedeu {per_image_timeout}s — pulando")
         except Exception as e:
-            error_msg = str(e)[:200]
+            error_msg = type(e).__name__
             result = None
 
         # Evaluate
@@ -250,6 +253,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
                 "error": error_msg,
                 "paddle_attempted": False,
                 "paddle_success": False,
+                "paddle_error": "",
                 "success": False,
             }
         else:
@@ -303,6 +307,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
                 "status": gt["invoice_status"],
                 "paddle_attempted": result.paddle_attempted,
                 "paddle_success": result.paddle_success,
+                "paddle_error": result.paddle_error or "",
                 "success": result.success,
                 "error": "",
             }
@@ -372,7 +377,8 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
     print(f"  Erro processamento:   {stats['error']} ({stats['error']/total*100:.1f}%)")
 
     if gt_total > 0:
-        pct = lambda n: f"{n} ({n/gt_total*100:.1f}%)"
+        def pct(n: int) -> str:
+            return f"{n} ({n/gt_total*100:.1f}%)"
         print(f"\n  --- BENCHMARK (com ground truth: {gt_total} imagens) ---")
         print(f"  Acerto (match):       {pct(stats['match'])}")
         print(f"  Chave errada:         {pct(stats['mismatch'])}")
@@ -427,7 +433,7 @@ if __name__ == "__main__":
     parser.add_argument("--invoice-ids", default=None,
                         help="File with invoice_ids (one per line) to restrict benchmark to")
     parser.add_argument("--per-image-timeout", type=int, default=600,
-                        help="Max seconds per image (default 600 = 10min)")
+                        help="Best-effort SIGALRM (native inference may exceed this; default 600s)")
     parser.add_argument("--cross-engine-threshold", type=float, default=None,
                         help="B8: run Paddle for cross-validation when "
                              "Tesseract emits Mod-11-valid key with "
