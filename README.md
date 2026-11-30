@@ -37,8 +37,12 @@ flowchart TD
 - QR: pyzbar, rotations, adaptive preprocessing; optional QReader.
 - OCR: OpenCV, regions of interest, multi-pass recognition and candidate scoring.
 - PaddleOCR: install `pip install -e '.[paddle]'` (platform-dependent wheels), set USE_PADDLE_OCR=true for the service or use CLI --paddle.
-- Cloud vision: install `pip install -e '.[vision]'`, configure provider credentials and explicitly set ALLOW_CLOUD_VISION=true. The CLI requires --allow-cloud-vision as well. Images may leave your environment when enabled. See PRIVACY.md.
+- Cloud vision: install `pip install -e '.[vision]'`, configure provider credentials and explicitly set ALLOW_CLOUD_VISION=true. For CLI usage, explicitly pass --allow-cloud-vision; otherwise it overrides the environment and keeps cloud vision disabled. Images may leave your environment when enabled. See PRIVACY.md.
 - Custom OCR: standard Portuguese Tesseract by default. An independently trained, authorized model can be configured via TESSERACT_LANG and TESSDATA_PREFIX.
+
+## Reuse the original fine-tuned OCR model
+
+The maintainer can reuse the original authorized `nfe_digits.traineddata` locally without retraining. See [model reuse and review](docs/MODEL_REUSE.md). The original binary is not currently included; it must pass review before public distribution. Local validation is free: run `make validate-local`. GitHub Actions is optional and manual only.
 
 ## Microservice
 

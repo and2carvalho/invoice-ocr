@@ -1,2 +1,5 @@
 # OCR model provenance
 Public distribution uses the system's standard Portuguese Tesseract language data. Optional PaddleOCR and QReader obtain their upstream models; review their respective licenses. The historical custom Tesseract weights were trained with restricted research inputs and are deliberately excluded. No synthetic-trained replacement or equivalent accuracy is claimed. Use a separately approved model only after reviewing provenance, distribution rights and performance. Generate synthetic examples using scripts/generate_synthetic_invoices.py; report results separately from historical experiments.
+
+## Original model reuse
+The exact historical binary is supported as a local optional Tesseract language (`nfe`). See docs/MODEL_REUSE.md for integrity checking, container component inspection, and configuration. No new training is required. The review script detects obvious embedded identifiers and inspects dictionary components; it cannot establish absence of memorization in weights. Do not publish the original binary until review and distribution authorization are complete.

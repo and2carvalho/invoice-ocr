@@ -5,3 +5,5 @@
 - Confirm the model and fixture provenance; verify no customer identifiers or real invoices are present.
 - Confirm permissions and licensing with the maintainer. Obtain human release approval before changing visibility.
 - Historical metrics are not reproduced public benchmarks. Do not claim production deployment or marketplace certification.
+
+Local validation is sufficient for the execution gate; a paid hosted runner is not required. Run `make validate-local` and record its result. If distributing the historical model, first review it using `scripts/audit_model.py` and the model reuse guide.
