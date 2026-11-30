@@ -14,10 +14,9 @@ import numpy as np
 import pytest
 
 from src.core.hybrid_extractor import ExtractionMethod, HybridExtractionResult
+from src.extraction.validator import calculate_check_digit
 from src.grpc import ocr_pb2
 from src.grpc.servicer import OCRServiceServicer
-
-from src.extraction.validator import calculate_check_digit
 
 SYNTHETIC_BASE = ("35" + "2503" + "0" * 13 + "1" + "55" + "001" + "000000123" + "1" + "23456789")
 KEY_VALID = SYNTHETIC_BASE + str(calculate_check_digit(SYNTHETIC_BASE))

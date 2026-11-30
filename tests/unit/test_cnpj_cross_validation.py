@@ -19,7 +19,6 @@ import pytest
 
 from src.core.hybrid_extractor import HybridExtractor
 from src.core.smart_ocr import ExtractionQuality, SmartOCRResult
-
 from src.extraction.validator import calculate_check_digit
 
 SYNTHETIC_BASE = ("35" + "2503" + "0" * 13 + "1" + "55" + "001" + "000000123" + "1" + "23456789")

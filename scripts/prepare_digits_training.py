@@ -11,11 +11,11 @@ Usage:
     python scripts/prepare_digits_training.py [--limit N]
 """
 
+import argparse
 import csv
 import glob
 import os
 import sys
-import argparse
 import tempfile
 
 import cv2

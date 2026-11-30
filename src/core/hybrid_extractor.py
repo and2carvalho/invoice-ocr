@@ -327,7 +327,7 @@ class HybridExtractor:
         requires_review, review_reason = self._check_review_needed(
             method, qr_key, ocr_key, ocr_result, checksum_valid, cnpj_mismatch
         )
-        
+
         # Conservative acceptance policy:
         # OCR results require independent corroboration.
         if not requires_review and final_key:

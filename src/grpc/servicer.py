@@ -1,7 +1,7 @@
 """OCR gRPC service implementation."""
 
-import time
 import threading
+import time
 import uuid
 from concurrent import futures
 

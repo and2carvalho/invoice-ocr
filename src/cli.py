@@ -26,10 +26,12 @@ def main() -> int:
         return 0 if result.is_valid else 2
 
     os.environ["ALLOW_CLOUD_VISION"] = "true" if args.allow_cloud_vision else "false"
+    import logging
+
     import cv2
     import pytesseract
     import structlog
-    import logging
+
     from .config import get_settings
     from .core.hybrid_extractor import HybridExtractor
     structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(logging.CRITICAL))

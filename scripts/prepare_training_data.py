@@ -11,12 +11,11 @@ Usage:
     python scripts/prepare_training_data.py [--limit N] [--output-dir DIR]
 """
 
+import argparse
 import csv
 import glob
 import os
 import sys
-import argparse
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -222,12 +221,12 @@ def main():
 
     print(f"\nDone: {generated} samples generated, {skipped} skipped, {failed} failed")
     print(f"Output: {args.output_dir}/")
-    print(f"\nNext steps:")
+    print("\nNext steps:")
     print(f"  1. Review samples in {args.output_dir}/")
-    print(f"  2. Run: make -C /tmp/tesstrain training \\")
-    print(f"       MODEL_NAME=nfe \\")
-    print(f"       START_MODEL=por \\")
-    print(f"       TESSDATA=/opt/homebrew/share/tessdata \\")
+    print("  2. Run: make -C /tmp/tesstrain training \\")
+    print("       MODEL_NAME=nfe \\")
+    print("       START_MODEL=por \\")
+    print("       TESSDATA=/opt/homebrew/share/tessdata \\")
     print(f'       GROUND_TRUTH_DIR={os.path.abspath(args.output_dir)}')
 
 

@@ -68,7 +68,7 @@ def load_ground_truth(csv_dir: str) -> dict[str, dict]:
     csv_files = sorted(glob.glob(os.path.join(csv_dir, "chunk_*/invoices_*.csv")))
 
     for csv_file in csv_files:
-        with open(csv_file, "r", encoding="utf-8") as f:
+        with open(csv_file, encoding="utf-8") as f:
             reader = csv.DictReader(f, delimiter=";")
             for row in reader:
                 invoice_id = row.get("invoice_id", "")
@@ -118,7 +118,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
     if cross_engine_threshold is not None:
         print(f"  X-engine:  ON gate T={cross_engine_threshold} (B8)")
     else:
-        print(f"  X-engine:  OFF (B8)")
+        print("  X-engine:  OFF (B8)")
 
     extractor = HybridExtractor(
     ocr_function=ocr_fn,
@@ -138,7 +138,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
     print(f"  {len(images)} imagens encontradas")
 
     if invoice_ids_file:
-        with open(invoice_ids_file, "r", encoding="utf-8") as f:
+        with open(invoice_ids_file, encoding="utf-8") as f:
             wanted = {line.strip() for line in f if line.strip()}
         images = [(p, iid) for p, iid in images if iid in wanted]
         print(f"  Filtrado por {invoice_ids_file}: {len(images)}/{len(wanted)} imagens encontradas")
@@ -352,7 +352,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
 
         output_path.chmod(0o600)
         saved_paths.append(str(output_path))
-    
+
 
     # Print summary
     total = stats["total"]
@@ -385,12 +385,12 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
         print(f"  Chave encontrada (valida): {discovered} ({discovered/no_gt_total*100:.1f}%)")
         print(f"  Nao encontrada:            {not_discovered} ({not_discovered/no_gt_total*100:.1f}%)")
 
-    print(f"\n  --- GERAL ---")
+    print("\n  --- GERAL ---")
     print(f"  QR code sucesso:      {stats['qr_success']} ({stats['qr_success']/total*100:.1f}%)")
     print(f"  OCR sucesso:          {stats['ocr_success']} ({stats['ocr_success']/total*100:.1f}%)")
     print(f"  Requer revisao:       {stats['review_needed']} ({stats['review_needed']/total*100:.1f}%)")
 
-    print(f"\n  Metodo de extracao:")
+    print("\n  Metodo de extracao:")
     for method, count in sorted(stats["by_method"].items(), key=lambda x: -x[1]):
         print(f"    {method:20s}: {count:4d} ({count/total*100:.1f}%)")
 

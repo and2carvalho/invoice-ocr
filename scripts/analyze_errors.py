@@ -18,7 +18,7 @@ project_root = Path(__file__).parent.parent
 
 
 def load_results(filepath: str) -> list[dict]:
-    with open(filepath, "r", encoding="utf-8") as f:
+    with open(filepath, encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -103,7 +103,7 @@ def analyze(results: list[dict]):
                 if len(examples[cat]) < 3:
                     examples[cat].append(r)
 
-            print(f"\n  Categorias de falha:")
+            print("\n  Categorias de falha:")
             for cat, count in categories.most_common():
                 pct = count / len(with_gt) * 100
                 print(f"    {cat:40s}: {count:4d} ({pct:.1f}%)")
@@ -117,7 +117,7 @@ def analyze(results: list[dict]):
         # Method breakdown for correct
         if correct:
             methods = Counter(r.get("method", "") for r in correct)
-            print(f"\n  Metodo dos acertos:")
+            print("\n  Metodo dos acertos:")
             for m, c in methods.most_common():
                 print(f"    {m:20s}: {c:4d} ({c/len(correct)*100:.1f}%)")
 
@@ -138,7 +138,7 @@ def analyze(results: list[dict]):
         # Method breakdown for discovered
         if discovered:
             methods = Counter(r.get("method", "") for r in discovered)
-            print(f"\n  Metodo das descobertas:")
+            print("\n  Metodo das descobertas:")
             for m, c in methods.most_common():
                 print(f"    {m:20s}: {c:4d} ({c/len(discovered)*100:.1f}%)")
 
@@ -149,7 +149,7 @@ def analyze(results: list[dict]):
                 cat = categorize_error(r)
                 categories[cat] += 1
 
-            print(f"\n  Categorias de falha (descoberta):")
+            print("\n  Categorias de falha (descoberta):")
             for cat, count in categories.most_common():
                 pct = count / len(without_gt) * 100
                 print(f"    {cat:40s}: {count:4d} ({pct:.1f}%)")
@@ -170,7 +170,7 @@ def analyze(results: list[dict]):
 
         # Distribution
         bins = [(0, 0.15), (0.15, 0.3), (0.3, 0.5), (0.5, 0.7), (0.7, 1.0)]
-        print(f"\n  Distribuicao de qualidade:")
+        print("\n  Distribuicao de qualidade:")
         for lo, hi in bins:
             count = sum(1 for q in qualities if lo <= q < hi)
             bar = "#" * (count * 40 // len(qualities))
@@ -204,7 +204,7 @@ def analyze(results: list[dict]):
     print(f"\n  Requer revisao: {len(review_needed)}/{total} ({len(review_needed)/total*100:.1f}%)")
     if review_needed:
         reasons = Counter(r.get("review_reason", "(sem motivo)") for r in review_needed)
-        print(f"\n  Motivos:")
+        print("\n  Motivos:")
         for reason, count in reasons.most_common(10):
             print(f"    {reason:50s}: {count:4d}")
 
