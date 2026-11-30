@@ -19,7 +19,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--staged", action="store_true", help="also audit the index before committing")
     args = parser.parse_args()
-    prohibited = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".pdf", ".traineddata", ".csv", ".zip", ".pt", ".onnx", ".pb"}
+    prohibited = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".pdf", ".traineddata", ".csv", ".zip", ".pt", ".onnx", ".pb", ".partial", ".log", ".lstmf", ".box"}
     secret = re.compile(rb"(?:gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
     fiscal = re.compile(rb"(?<!\d)\d{11,}(?!\d)")
     grouped = re.compile(rb"(?<!\d)(?:\d{4}[ .-]){10}\d{4}(?!\d)")

@@ -123,3 +123,28 @@ def test_extraction_options_default_keeps_field_empty():
 
     opts = ocr_pb2.ExtractionOptions()
     assert opts.expected_cnpj == ""
+
+
+def test_matching_engines_can_be_accepted(extractor_with_mocked_ocr, fake_image, monkeypatch):
+    extractor = extractor_with_mocked_ocr
+    extractor.use_paddle = True
+    extractor.cross_engine_threshold = 1.0
+    monkeypatch.setattr(extractor, "_try_paddle", lambda image: {"success": True, "key": KEY_VALID})
+    result = extractor.process(fake_image, expected_cnpj=CNPJ_OF_KEY)
+    assert result.success
+    assert not result.requires_review
+
+
+def test_divergent_engines_require_review(extractor_with_mocked_ocr, fake_image, monkeypatch):
+    extractor = extractor_with_mocked_ocr
+    extractor.use_paddle = True
+    extractor.cross_engine_threshold = 1.0
+    other_base = SYNTHETIC_BASE[:-1] + "8"
+    other = other_base + str(calculate_check_digit(other_base))
+    assert other != KEY_VALID
+    monkeypatch.setattr(extractor, "_try_paddle", lambda image: {"success": True, "key": other})
+    result = extractor.process(fake_image, expected_cnpj=CNPJ_OF_KEY)
+    assert result.success
+    assert result.access_key == other
+    assert result.requires_review
+    assert "divergiram" in (result.review_reason or "")

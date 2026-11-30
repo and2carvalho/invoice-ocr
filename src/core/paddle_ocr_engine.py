@@ -286,7 +286,6 @@ class PaddleOCREngine:
                 if not key and image_for_predict is not image:
                     # tmp_path already holds the deskewed image
                     key = self._retry_with_server(tmp_path)
-                elapsed_ms = int((time.monotonic() - t0) * 1000)
 
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             if not key:

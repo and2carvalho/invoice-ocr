@@ -20,6 +20,7 @@ import signal
 import sys
 import time
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import cv2
 import numpy as np
@@ -94,6 +95,25 @@ def find_images(csv_dir: str) -> list[tuple[str, str]]:
     return images
 
 
+def _save_private_csv(path: Path, rows: list[dict]) -> None:
+    """Write with restrictive permissions from creation, then replace atomically."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temp_path = None
+    try:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="", dir=path.parent,
+            prefix=".invoice-ocr-", suffix=".partial", delete=False,
+        ) as stream:
+            temp_path = Path(stream.name)
+            writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+            writer.writeheader()
+            writer.writerows(rows)
+        temp_path.replace(path)
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
+
+
 def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_results.csv",
                   cnpj_validation: bool = False, tesseract_lang: str = "por",
                   sample: int = 0, seed: int | None = None,
@@ -112,6 +132,8 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
 
     print(f"  Tesseract: {'OK' if tesseract_available else 'INDISPONIVEL'} (lang={tesseract_lang})")
     print(f"  pyzbar:    {'OK' if pyzbar_available else 'INDISPONIVEL'}")
+    print(f"  QR:        {'ON' if use_qr else 'OFF'}")
+    print(f"  Paddle:    {'ON' if use_paddle else 'OFF'}")
     print(f"  CNPJ val:  {'ON' if cnpj_validation else 'OFF'}")
     if cross_engine_threshold is not None:
         print(f"  X-engine:  ON gate T={cross_engine_threshold} (B8)")
@@ -130,6 +152,9 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
     os.environ["ALLOW_CLOUD_VISION"] = "false"
     from src.config import get_settings
     get_settings.cache_clear()
+
+    output_path = Path(os.path.join(project_root, output_file)).resolve()
+    partial_path = output_path.with_name(output_path.name + ".partial")
 
     # Load data
     print("\nCarregando ground truth...")
@@ -204,6 +229,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
         # (cumulative memory/state in paddle's server_det path). Per-image
         # cap turns any future hang into a logged error + continue.
         error_msg = None
+        image_start = time.monotonic()
         try:
             image = cv2.imread(img_path)
             if image is None:
@@ -211,12 +237,13 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
                 result = None
             else:
                 expected_cnpj = gt.get("establishment_doc", "") if cnpj_validation else None
-                signal.signal(signal.SIGALRM, _alarm_handler)
+                previous_handler = signal.signal(signal.SIGALRM, _alarm_handler)
                 signal.alarm(per_image_timeout)
                 try:
                     result = extractor.process(image, expected_cnpj=expected_cnpj)
                 finally:
                     signal.alarm(0)
+                    signal.signal(signal.SIGALRM, previous_handler)
         except _ImageTimeout:
             error_msg = f"per-image timeout {per_image_timeout}s"
             result = None
@@ -238,7 +265,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
                 "match": False,
                 "method": "error",
                 "confidence": 0.0,
-                "processing_time_ms": 0,
+                "processing_time_ms": int((time.monotonic() - image_start) * 1000),
                 "qr_attempted": False,
                 "qr_success": False,
                 "ocr_attempted": False,
@@ -319,14 +346,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
         # ran 6h, hung at #1001, lost everything because the original code
         # only wrote at end of loop).
         if len(results) % 50 == 0:
-            partial_tmp = os.path.abspath(os.path.join(project_root, output_file)) + ".partial"
-            try:
-                with open(partial_tmp, "w", newline="", encoding="utf-8") as f:
-                    w = csv.DictWriter(f, fieldnames=results[0].keys())
-                    w.writeheader()
-                    w.writerows(results)
-            except Exception:
-                pass
+            _save_private_csv(partial_path, results)
 
     total_time = time.time() - start_total
 
@@ -334,28 +354,8 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
     saved_paths: list[str] = []
 
     if results:
-        output_path = Path(
-            os.path.join(project_root, output_file)
-        ).resolve()
-
-        output_path.parent.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
-
-        with output_path.open(
-            "w",
-            newline="",
-            encoding="utf-8",
-        ) as f:
-            writer = csv.DictWriter(
-                f,
-                fieldnames=results[0].keys(),
-            )
-            writer.writeheader()
-            writer.writerows(results)
-
-        output_path.chmod(0o600)
+        _save_private_csv(output_path, results)
+        partial_path.unlink(missing_ok=True)
         saved_paths.append(str(output_path))
 
 

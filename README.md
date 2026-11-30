@@ -48,7 +48,7 @@ Maintainer-reported November 2026 development measurements (prior to the latest 
 | Configuration | Data | Exact key matches |
 | --- | --- | ---: |
 | Portuguese Tesseract, OCR-only | 12 generated images | 9/12 |
-| QR + OCR hybrid | 12 generated images | 11/12 |
+| QR + OCR hybrid (historical POR+NFE configuration) | 12 generated images | 11/12 |
 | Portuguese Tesseract, OCR-only | 25 selected real images | 1/25 |
 | Portuguese Tesseract + PaddleOCR fallback/B8, OCR-only | Same 25 real images | 14/25 |
 

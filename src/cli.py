@@ -68,7 +68,7 @@ def main() -> int:
                           "paddle_error": result.paddle_error}))
         return 0 if result.success and not result.requires_review else 2
     except (OSError, ValueError) as exc:
-        print(json.dumps({"success": False, "requires_review": True, "error": type(exc).__name__}))
+        print(json.dumps({"success": False, "accepted": False, "requires_review": True, "error": type(exc).__name__}))
         return 2
 
 
