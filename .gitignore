@@ -23,7 +23,6 @@ build/
 /tests/fixtures/images/uploads/
 *.traineddata
 !/models/README.md
-!/models/nfe_digits.traineddata
 *.tif
 *.tiff
 *.pdf
@@ -32,3 +31,11 @@ build/
 *.png
 *.csv
 *.zip
+
+.seif/
+.claude/
+.paddlex/
+.paddleocr/
+.mypy_cache/
+.ruff_cache/
+*.partial

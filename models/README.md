@@ -1,3 +1,3 @@
-# Reviewed model slot
+# No custom models distributed
 
-Only `nfe_digits.traineddata` with the exact SHA-256 and size pinned in the release gate is eligible. See ../MODEL_CARD.md and ../docs/MODEL_REUSE.md. No training samples, other models or LFS pointers belong here.
+This repository must not contain model binaries or private training artifacts. Use upstream dependencies and keep private research outside the repository. See ../MODEL_CARD.md.

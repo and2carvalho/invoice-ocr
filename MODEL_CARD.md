@@ -1,11 +1,7 @@
-# OCR model provenance
+# Model policy
 
-The original fine-tuned Tesseract model is eligible for inclusion only as the exact reviewed binary at `models/nfe_digits.traineddata`. Training used restricted research images and corresponding digit transcriptions. No original invoices, transcriptions or detailed benchmark rows are included. The upstream standard Portuguese Tesseract model remains the fallback. Optional PaddleOCR and QReader models retain their separate upstream licenses.
+The distribution uses upstream Portuguese Tesseract and optional PaddleOCR/QReader dependencies under their respective licenses. No custom weights, original training samples, real invoices, transcriptions or per-document results are included.
 
-## Recorded local review
+The maintainer evaluated a historical private fine-tuned Tesseract artifact locally. On a paired 100-document development sample, Portuguese Tesseract returned 10 exact keys versus 9 for the combined language; the latter also produced more incorrect candidates and higher latency. The private artifact is not eligible for distribution. This result does not establish that all versions or future specialized models are ineffective.
 
-The maintainer supplied the output of `scripts/audit_model.py` on 2026-11-29. It reported the original integrity check passed and seven expected components were unpacked: LSTM weights, number/punctuation/word DAWGs, recoder, character set and version. All binary component pattern counts and decoded dictionary pattern counts were zero. The model SHA-256 is `b81fc2e24f08da85a591283bf2da485de196858debb7f13a68526b3bed835017`; size: 8,159,939 bytes.
-
-The review detects explicit patterns, not all possible personal data or neural-network memorization. It is not a privacy certification. Distribution authorization must still be confirmed by the maintainer. The model binary has not been independently fetched or inspected by the assistant. No new training or public performance equivalence is claimed.
-
-See [model reuse](docs/MODEL_REUSE.md). Report synthetic benchmark measurements separately from the historical research results.
+A prior pattern audit of that artifact was not a privacy certification. Retain historical research only in the authorized private environment. The release gate rejects all traineddata files and model binaries. See docs/MODEL_REUSE.md.

@@ -34,7 +34,7 @@ def generate(output: Path, count: int, seed: int) -> None:
             cv2.putText(canvas, key[22:], (35, 245), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2)
             if i % 3 != 2:
                 qr = cv2.QRCodeEncoder_create().encode(key)
-                qr = cv2.copyMakeBorder(qr, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)
+                qr = cv2.copyMakeBorder(qr, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=(255,))
                 qr = cv2.resize(qr, (300, 300), interpolation=cv2.INTER_NEAREST)
                 canvas[310:610, 350:650] = cv2.cvtColor(qr, cv2.COLOR_GRAY2BGR)
             if i % 4 == 1:

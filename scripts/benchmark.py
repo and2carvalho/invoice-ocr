@@ -314,7 +314,7 @@ def run_benchmark(csv_dir: str, limit: int = 0, output_file: str = "benchmark_re
 
         results.append(row)
 
-        # Chunked save: flush partial CSV every 50 imgs to /tmp, so that a
+        # Chunked save: flush partial CSV every 50 imgs to the requested private path, so that a
         # process hang/kill mid-loop preserves work-in-progress (B6 full 1137
         # ran 6h, hung at #1001, lost everything because the original code
         # only wrote at end of loop).

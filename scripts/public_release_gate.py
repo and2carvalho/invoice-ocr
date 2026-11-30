@@ -4,15 +4,11 @@ Heuristic only; does not replace manual privacy review, external secret scanning
 LFS inspection or checking server-side hidden refs/artifacts. Never print values.
 """
 import argparse
-import hashlib
 import re
 import subprocess
 import sys
 from pathlib import PurePosixPath
 
-APPROVED_MODEL = "models/nfe_digits.traineddata"
-APPROVED_MODEL_SHA256 = "b81fc2e24f08da85a591283bf2da485de196858debb7f13a68526b3bed835017"
-APPROVED_MODEL_SIZE = 8159939
 
 
 def git(*args: str) -> bytes:
@@ -33,7 +29,6 @@ def main() -> int:
     refs = list(commits)
     if args.staged:
         refs.append(git("write-tree").strip())
-    checked_model_blobs = set()
     for commit in refs:
         for entry in git("ls-tree", "-rz", commit.decode()).split(b"\0"):
             if not entry:
@@ -42,16 +37,7 @@ def main() -> int:
             mode, kind, sha = metadata.split()
             name = path.decode("utf-8", errors="replace")
             p = PurePosixPath(name)
-            if name == APPROVED_MODEL and mode == b"100644" and kind == b"blob":
-                if sha not in checked_model_blobs:
-                    checked_model_blobs.add(sha)
-                    data = git("cat-file", "blob", sha.decode())
-                    if len(data) != APPROVED_MODEL_SIZE or hashlib.sha256(data).hexdigest() != APPROVED_MODEL_SHA256:
-                        findings.append((name, "model integrity mismatch; not the reviewed binary"))
-                    else:
-                        print("Approved model artifact: exact SHA-256 and size match")
-                continue
-            if mode in (b"120000", b"160000") or p.suffix.lower() in prohibited or p.parts[0] in {"csv", "training"} or (p.parts[0] == "models" and name != "models/README.md") or (p.name.startswith(".env") and p.name != ".env.example"):
+            if mode in (b"120000", b"160000") or p.suffix.lower() in prohibited or any(part in {"csv", "training", ".seif", ".claude", ".paddlex", ".paddleocr", ".venv"} for part in p.parts) or (p.parts[0] == "models" and name != "models/README.md") or (p.name.startswith(".env") and p.name != ".env.example"):
                 findings.append((name, "prohibited artifact or path"))
                 continue
             if kind != b"blob" or sha in seen:
@@ -94,7 +80,7 @@ def main() -> int:
                 )
     for name, reason in sorted(set(findings)):
         print(f"BLOCK {name}: {reason}")
-    print(f"Checked {len(commits)} reachable commits, {len(seen)} unique text blobs, {len(checked_model_blobs)} model blobs. Findings: {len(set(findings))}.")
+    print(f"Checked {len(commits)} reachable commits, {len(seen)} unique text blobs. Findings: {len(set(findings))}.")
     return bool(findings)
 
 

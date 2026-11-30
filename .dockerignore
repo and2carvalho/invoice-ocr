@@ -8,8 +8,13 @@ models/*
 examples/synthetic-invoices
 **/*.traineddata
 !models/README.md
-!models/nfe_digits.traineddata
 **/*.jpg
 **/*.pdf
 **/*.csv
 __pycache__
+
+.seif
+.claude
+.paddlex
+.paddleocr
+**/*.partial

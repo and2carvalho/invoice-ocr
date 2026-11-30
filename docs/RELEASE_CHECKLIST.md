@@ -1,11 +1,9 @@
-# Public release gate
-- Confirm destination is a separate repository with no inherited Git objects or refs.
-- Run the gate and tests against the exact candidate commit. Generate synthetic data locally, run the benchmark, inspect results without committing generated files.
-- Manually audit all refs, tags, release assets, Git LFS pointers/objects, workflow artifacts and logs, forks, dependencies, secrets and author metadata.
-- Confirm the model and fixture provenance; verify no customer identifiers or real invoices are present.
-- Confirm permissions and licensing with the maintainer. Obtain human release approval before changing visibility.
-- Historical metrics are not reproduced public benchmarks. Do not claim production deployment or marketplace certification.
+# Release checklist
 
-Local validation is sufficient for the execution gate; a paid hosted runner is not required. Run `make validate-local` and record its result. If distributing the historical model, first review it using `scripts/audit_model.py` and the model reuse guide.
-
-The sole model exception is the exact artifact recorded in MODEL_CARD.md. Audit the staged index before committing it using `python3 scripts/public_release_gate.py --staged`; then audit all reachable commits again. Confirm the native model loads and run a fresh synthetic benchmark with por+nfe. No other model or LFS pointer is allowed.
+- Run Ruff, strict Mypy, pytest and the release gate against the exact candidate commit. Generate and run synthetic smoke tests locally; no paid CI is required.
+- Inspect all Git refs, tags, LFS objects, artifacts, logs, releases and secret/identifier patterns. The heuristic gate is not a certification.
+- No historical invoice dataset, training samples, custom model binaries, governance context or detailed private benchmark files may enter this repository.
+- Verify QR and both CLI profiles, review policy, error reporting and temporary cleanup. Validate real-data metrics privately with authorized data. Do not treat best-effort SIGALRM as a hard deadline.
+- Review dependencies, license and intellectual-property authorization. Human approval before changing visibility or claiming marketplace readiness.
+- Run `uv run --no-sync python scripts/public_release_gate.py --staged` before commit, then run it again on all reachable commits.
+- Record exact versions, code SHA and limitations; report recovered candidates separately from accepted results.

@@ -14,8 +14,8 @@ Install invoice-ocr from the reviewed distribution and install native Tesseract 
 ## Execute
 
 1. Confirm the user has authorized access to the specific local image. Never scan unrelated files.
-2. Run `invoice-ocr extract "<image-path>"` using a safely passed argument, not shell interpolation of untrusted text. Optionally use `--expected-cnpj` if the user has provided the expected issuer.
-3. Parse JSON from stdout. Return the result only to the authorized user. If success is false or requires_review is true, request human verification; do not guess missing digits.
+2. Run `invoice-ocr extract "<image-path>"` using a safely passed argument, not shell interpolation of untrusted text. Optionally use `--expected-cnpj` if the user has provided the expected issuer. Use `--profile fast` by default; use `--profile accurate` only when local PaddleOCR is installed and the user accepts potentially much longer processing.
+3. Parse JSON from stdout. Return the result only to the authorized user. If accepted is false, success is false or requires_review is true, request human verification; do not guess missing digits.
 4. For validation only, pass the key through stdin to `invoice-ocr validate` rather than putting it in shell history.
 5. Do not send the image or key to cloud tools, open fiscal lookup URLs, persist it, or use it as training data unless the user explicitly authorizes that separate action. Never enable cloud vision by default.
 
