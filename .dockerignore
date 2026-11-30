@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+.env.*
+csv
+training
+models
+examples/synthetic-invoices
+**/*.traineddata
+**/*.jpg
+**/*.pdf
+**/*.csv
+__pycache__

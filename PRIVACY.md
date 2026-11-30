@@ -1,0 +1,4 @@
+# Privacy
+This distribution excludes historical invoice datasets, per-invoice benchmark outputs, private trained weights and original Git history. Demo data is generated locally from an impossible all-zero issuer identifier and is not a fiscal document. Runtime inputs and output keys are sensitive; do not commit them or share logs or results.
+
+Local QR and Tesseract processing are the default. Optional QReader/PaddleOCR may download public model dependencies. Cloud vision is disabled by default; explicitly enabling it with credentials can send the input image to Groq or Gemini. Obtain appropriate authorization and review provider retention and processing terms before use. The CLI does not intentionally persist images or results; redirect output only to approved locations. Server and dependency logs require review in production. This is not a formal privacy or compliance certification.

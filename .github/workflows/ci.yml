@@ -1,0 +1,23 @@
+name: Public release checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python scripts/public_release_gate.py
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-por libzbar0
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m pytest
+      - run: python scripts/generate_synthetic_invoices.py --count 4
+      - run: invoice-ocr extract examples/synthetic-invoices/chunk_001/notas/demo_000.jpg
