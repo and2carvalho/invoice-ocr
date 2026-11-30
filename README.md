@@ -38,11 +38,11 @@ flowchart TD
 - OCR: OpenCV, regions of interest, multi-pass recognition and candidate scoring.
 - PaddleOCR: install `pip install -e '.[paddle]'` (platform-dependent wheels), set USE_PADDLE_OCR=true for the service or use CLI --paddle.
 - Cloud vision: install `pip install -e '.[vision]'`, configure provider credentials and explicitly set ALLOW_CLOUD_VISION=true. For CLI usage, explicitly pass --allow-cloud-vision; otherwise it overrides the environment and keeps cloud vision disabled. Images may leave your environment when enabled. See PRIVACY.md.
-- Custom OCR: standard Portuguese Tesseract by default. An independently trained, authorized model can be configured via TESSERACT_LANG and TESSDATA_PREFIX.
+- Custom OCR: standard Portuguese Tesseract by default. The reviewed original fine-tuned model can be installed as the optional Tesseract language nfe; select TESSERACT_LANG=por+nfe. Docker automatically uses it if bundled.
 
 ## Reuse the original fine-tuned OCR model
 
-The maintainer can reuse the original authorized `nfe_digits.traineddata` locally without retraining. See [model reuse and review](docs/MODEL_REUSE.md). The original binary is not currently included; it must pass review before public distribution. Local validation is free: run `make validate-local`. GitHub Actions is optional and manual only.
+The maintainer can reuse the original authorized `nfe_digits.traineddata` locally without retraining. See [model reuse and review](docs/MODEL_REUSE.md). The maintainer's local audit reported an exact integrity match, successful extraction of seven expected components, decoded dictionary checks, and no matching identifier patterns. The release gate permits only the exact reviewed binary at models/nfe_digits.traineddata; its presence and runtime performance still require verification. Local validation is free: run `make validate-local`. GitHub Actions is optional and manual only.
 
 ## Microservice
 
@@ -55,7 +55,7 @@ gRPC on port 50050 and HTTP on 8050. The current Python gRPC adapter uses JSON s
 
 ## Engineering results and reproducibility
 
-Historical prototype experiments on a restricted dataset (1,137 images in the cross-engine experiment) recorded a change from 60.81% to 75.42% exact-key accuracy, as documented in the original implementation. These are historical development measurements, not a production deployment claim or a result reproduced with this public distribution. The original dataset and trained weights are not distributed. The synthetic benchmark tests the same extraction architecture, but does not establish real-world accuracy. Run it locally to obtain actual metrics for this release.
+Historical prototype experiments on a restricted dataset (1,137 images in the cross-engine experiment) recorded a change from 60.81% to 75.42% exact-key accuracy, as documented in the original implementation. These are historical development measurements, not a production deployment claim or a result reproduced with this public distribution. The original dataset is not distributed. Only the exact reviewed historical model is eligible for inclusion; other models and training artifacts are blocked. The synthetic benchmark tests the same extraction architecture, but does not establish real-world accuracy. Run it locally to obtain actual metrics for this release.
 
 ## Agent integration
 

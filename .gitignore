@@ -15,13 +15,15 @@ build/
 .DS_Store
 /csv/
 /training/
-/models/
+/models/*
 /examples/synthetic-invoices/
 /benchmark_*.csv
 /benchmark_*.json
 /diagnostic_*.csv
 /tests/fixtures/images/uploads/
 *.traineddata
+!/models/README.md
+!/models/nfe_digits.traineddata
 *.tif
 *.tiff
 *.pdf

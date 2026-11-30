@@ -1,34 +1,34 @@
-# Reuse the original trained model (no retraining)
+# Original fine-tuned OCR model
 
-The historical model is an 8,159,939-byte Tesseract traineddata container. Its SHA-256 is recorded in the audit script from the original Git LFS pointer. The original LFS binary is not included in the public candidate. Never copy the old Git directory, training files or datasets.
+The maintainer's local audit passed for the historical 8,159,939-byte Tesseract model, including inspection of the decoded word, number and punctuation dictionaries. The gate now permits only the original binary with the recorded SHA-256 at `models/nfe_digits.traineddata`. No other model, training dataset, Git LFS pointer or source repository history should be copied. The pattern inspection is not a proof against memorization.
 
-## Inspect locally
+## Add the exact model to this separate repository
 
-Use your existing local original model (not the LFS pointer), with the Tesseract training tools available:
+With distribution authorization, from the root of the new repository:
 
 ```bash
-python scripts/audit_model.py /path/to/nfe_digits.traineddata
+python3 scripts/audit_model.py /path/to/original/nfe_digits.traineddata
+cp /path/to/original/nfe_digits.traineddata models/nfe_digits.traineddata
+git add models/nfe_digits.traineddata
+python3 scripts/public_release_gate.py --staged
+git commit -m "feat: include reviewed original OCR model"
+python3 scripts/public_release_gate.py
+git push origin main
 ```
 
-This verifies exact file integrity, unpacks the container in a temporary directory, checks common numeric/identifier patterns, and attempts to decode any dictionary components. It reports only counts, not matches. A pass is not a guarantee against memorization or non-pattern personal data. Review any unexpected component or finding before redistribution. See Tesseract's combine_tessdata and dawg2wordlist manuals.
+The gate validates byte length and SHA-256 for the exact allowed path and rejects all other model binaries. The file is a normal Git blob, not Git LFS. Confirm no old LFS attributes are active for this path before committing.
 
-## Use locally
+## Install locally
 
-After review, locate your Tesseract language directory using `tesseract --list-langs`. Copy the original model as `nfe.traineddata` there (on a standard Homebrew installation, `$(brew --prefix)/share/tessdata`):
+Locate the language directory with `tesseract --list-langs`. On a standard Homebrew installation:
 
 ```bash
-cp /path/to/nfe_digits.traineddata "$(brew --prefix)/share/tessdata/nfe.traineddata"
+cp models/nfe_digits.traineddata "$(brew --prefix)/share/tessdata/nfe.traineddata"
 tesseract --list-langs
-TESSERACT_LANG=por+nfe invoice-ocr extract examples/synthetic-invoices/chunk_001/notas/demo_000.jpg
+TESSERACT_LANG=por+nfe make validate-local
 python scripts/benchmark.py --csv-dir examples/synthetic-invoices --tesseract-lang por+nfe
 ```
 
-Run the same benchmark with `--tesseract-lang por` for comparison. The model stays outside the repository during review. Distribution requires a reviewed exact artifact and an explicit change to the release gate; do not bypass the gate with git add -f.
+Docker checks the exact digest at build time and automatically uses por+nfe if the reviewed file is included. Set TESSERACT_LANG explicitly if you need a different configuration. Without the optional model, the default is por.
 
-## Free local validation
-
-```bash
-make validate-local
-```
-
-GitHub Actions is manual only and not a prerequisite. No paid hosted CI or new training is required.
+GitHub Actions is optional and manual only. Local validation requires no hosted runner or new training. The historical performance is not a substitute for a fresh synthetic benchmark.
